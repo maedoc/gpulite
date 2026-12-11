@@ -1,0 +1,806 @@
+{
+  "env": {
+    "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 2,
+    "build_arch": "host",
+    "gpulite_version": "0.1.0"
+  },
+  "available_devices": [
+    {
+      "backend": "cpu",
+      "index": 0,
+      "id": "cpu:0",
+      "name": "cpu:host",
+      "is_hardware_gpu": false,
+      "supports_fp64": true
+    },
+    {
+      "backend": "cuda",
+      "index": 0,
+      "id": "cuda:0",
+      "name": "Tesla T4",
+      "is_hardware_gpu": true,
+      "supports_fp64": true,
+      "device_local_bytes": 15637086208,
+      "max_storage_binding_bytes": 15637086208,
+      "max_buffer_bytes": 15637086208,
+      "max_wg_x": 2147483647
+    },
+    {
+      "backend": "vulkan",
+      "index": 0,
+      "id": "vulkan:0",
+      "name": "Tesla T4",
+      "is_hardware_gpu": true,
+      "supports_fp64": false,
+      "device_local_bytes": 16364077056,
+      "max_storage_binding_bytes": 4294967295,
+      "max_buffer_bytes": 4292870144,
+      "max_wg_x": 65535
+    },
+    {
+      "backend": "wgpu",
+      "index": 0,
+      "id": "wgpu:0",
+      "name": "Tesla T4 (Vulkan)",
+      "is_hardware_gpu": true,
+      "supports_fp64": false,
+      "device_local_bytes": 268435456,
+      "max_storage_binding_bytes": 134217728,
+      "max_buffer_bytes": 268435456,
+      "max_wg_x": 65535,
+      "adapter_info": {
+        "vendor": "NVIDIA",
+        "architecture": "",
+        "device": "Tesla T4",
+        "description": "580.82.07",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 4318,
+        "device_id": 7864,
+        "adapter_type": "DiscreteGPU",
+        "backend_type": "Vulkan"
+      }
+    },
+    {
+      "backend": "wgpu",
+      "index": 1,
+      "id": "wgpu:1",
+      "name": "llvmpipe (LLVM 20.1.2, 256 bits) (OpenGL)",
+      "is_hardware_gpu": false,
+      "supports_fp64": false,
+      "device_local_bytes": 268435456,
+      "max_storage_binding_bytes": 134217728,
+      "max_buffer_bytes": 268435456,
+      "max_wg_x": 65535,
+      "adapter_info": {
+        "vendor": "",
+        "architecture": "",
+        "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "description": "4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 65541,
+        "device_id": 0,
+        "adapter_type": "CPU",
+        "backend_type": "OpenGL"
+      }
+    }
+  ],
+  "present_backends": [
+    "cpu",
+    "vulkan",
+    "wgpu",
+    "cuda"
+  ],
+  "unavailable_checks": {
+    "metal": "Native Metal backend is only available on macOS",
+    "hip": "HIP runtime or HIPRTC library unavailable"
+  },
+  "cold_init": {
+    "cpu": {
+      "first_call_wall_ms": 2.031571000088661,
+      "init_compile_ms": 0.0,
+      "device_used": "cpu:host"
+    },
+    "vulkan": {
+      "first_call_wall_ms": 124.90555699992001,
+      "init_compile_ms": 119.240371,
+      "device_used": "vulkan:Tesla T4"
+    },
+    "wgpu": {
+      "first_call_wall_ms": 995.9065150001152,
+      "init_compile_ms": 631.9874079999863,
+      "device_used": "wgpu:Tesla T4 (Vulkan)"
+    },
+    "cuda": {
+      "first_call_wall_ms": 194.1118230001848,
+      "init_compile_ms": 193.357464,
+      "device_used": "cuda:Tesla T4"
+    }
+  },
+  "parity": {
+    "det_64": {
+      "cpu": {
+        "max_trace_abs_diff": 0.0,
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327725859456e-06,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327725859456e-06,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327716977672e-06,
+        "had_nonfinite": 0
+      }
+    },
+    "det_512": {
+      "cpu": {
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "max_feat_abs_diff": 3.8293996666993735e-05,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "max_feat_abs_diff": 3.8293996666993735e-05,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "max_feat_abs_diff": 3.829399754806673e-05,
+        "had_nonfinite": 0
+      }
+    },
+    "stoch_512": {
+      "cpu": {
+        "median_feat_abs_diff": 0.0,
+        "p999_feat_abs_diff": 0.0,
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "median_feat_abs_diff": 8.371130970630247e-07,
+        "p999_feat_abs_diff": 0.003498892166354801,
+        "max_feat_abs_diff": 3.849628302328925,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "median_feat_abs_diff": 8.371130970630247e-07,
+        "p999_feat_abs_diff": 0.003498892166354801,
+        "max_feat_abs_diff": 3.849628302328925,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "median_feat_abs_diff": 4.00155161894844e-07,
+        "p999_feat_abs_diff": 0.0012043570202295343,
+        "max_feat_abs_diff": 0.2929215248428485,
+        "had_nonfinite": 0
+      }
+    }
+  },
+  "benchmarks": [
+    {
+      "workload": "MPR-Raw",
+      "B": 16,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 14.397210999959498,
+          "min_wall_ms": 10.23199799988106,
+          "sweeps_per_s": 1111.3263534197708,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 7.149757999968642,
+          "min_wall_ms": 7.121205999965241,
+          "sweeps_per_s": 2237.8379799806053,
+          "gpu_exec_map_ms": 6.8352070000000005,
+          "prepare_ms": 0.085435,
+          "unpack_ms": 0.11677799999999999,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 14.299434000122346,
+          "min_wall_ms": 14.12296300009075,
+          "sweeps_per_s": 1118.9254064086106,
+          "gpu_exec_map_ms": 12.0950420000554,
+          "prepare_ms": 0.12491099982980813,
+          "unpack_ms": 0.13799399994240957,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 3.5292899999603833,
+          "min_wall_ms": 3.494429000056698,
+          "sweeps_per_s": 4533.489738780208,
+          "gpu_exec_map_ms": 3.225248,
+          "prepare_ms": 0.07681099999999999,
+          "unpack_ms": 0.149976,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 64,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 43.405236999888075,
+          "min_wall_ms": 42.71256699985315,
+          "sweeps_per_s": 1474.4764554600872,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 10.142050000013114,
+          "min_wall_ms": 9.504073000016433,
+          "sweeps_per_s": 6310.361317476964,
+          "gpu_exec_map_ms": 8.686022,
+          "prepare_ms": 0.168374,
+          "unpack_ms": 1.100251,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 17.507398000134344,
+          "min_wall_ms": 17.092926000032094,
+          "sweeps_per_s": 3655.5974793917917,
+          "gpu_exec_map_ms": 14.500344999987647,
+          "prepare_ms": 0.22662499986836337,
+          "unpack_ms": 0.5635109998820553,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 5.28311399989434,
+          "min_wall_ms": 5.206953999959296,
+          "sweeps_per_s": 12114.067574782595,
+          "gpu_exec_map_ms": 4.262516,
+          "prepare_ms": 0.169416,
+          "unpack_ms": 0.767741,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 256,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 180.47828600015237,
+          "min_wall_ms": 174.0061569998943,
+          "sweeps_per_s": 1418.453187214909,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 22.52414999998109,
+          "min_wall_ms": 17.650363000029756,
+          "sweeps_per_s": 11365.578723290997,
+          "gpu_exec_map_ms": 13.076506,
+          "prepare_ms": 0.7227520000000001,
+          "unpack_ms": 8.372472,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 30.511281999906714,
+          "min_wall_ms": 29.59824100003061,
+          "sweeps_per_s": 8390.339022817288,
+          "gpu_exec_map_ms": 24.39019600001302,
+          "prepare_ms": 1.0816890001024149,
+          "unpack_ms": 2.79280200015819,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 15.354954000031285,
+          "min_wall_ms": 14.992416000040976,
+          "sweeps_per_s": 16672.143726349062,
+          "gpu_exec_map_ms": 10.482171000000001,
+          "prepare_ms": 0.679136,
+          "unpack_ms": 4.337916,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 512,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 367.932066000094,
+          "min_wall_ms": 354.8527859998103,
+          "sweeps_per_s": 1391.5612345673323,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 46.016263999945295,
+          "min_wall_ms": 33.699102999889874,
+          "sweeps_per_s": 11126.500838934006,
+          "gpu_exec_map_ms": 20.093695,
+          "prepare_ms": 2.104105,
+          "unpack_ms": 23.2502,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 76.67443199989066,
+          "min_wall_ms": 71.48720999998659,
+          "sweeps_per_s": 6677.584517362061,
+          "gpu_exec_map_ms": 58.365301000094405,
+          "prepare_ms": 2.354990999947404,
+          "unpack_ms": 5.185822000157714,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 46.22125499986396,
+          "min_wall_ms": 32.607761000008395,
+          "sweeps_per_s": 11077.154871746925,
+          "gpu_exec_map_ms": 21.254418,
+          "prepare_ms": 1.949446,
+          "unpack_ms": 22.618816,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 1024,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 837.0183944999781,
+          "min_wall_ms": 715.1256629999807,
+          "sweeps_per_s": 1223.3900792726567,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 89.87063200015655,
+          "min_wall_ms": 89.41953999988073,
+          "sweeps_per_s": 11394.155990782576,
+          "gpu_exec_map_ms": 45.67997,
+          "prepare_ms": 4.547648,
+          "unpack_ms": 38.823006,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 157.66427400012617,
+          "min_wall_ms": 155.86691199996494,
+          "sweeps_per_s": 6494.81314961169,
+          "gpu_exec_map_ms": 118.9827000000605,
+          "prepare_ms": 3.908559000137757,
+          "unpack_ms": 10.825555000337772,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 85.25178200011396,
+          "min_wall_ms": 85.10729099998571,
+          "sweeps_per_s": 12011.479126602082,
+          "gpu_exec_map_ms": 41.091177,
+          "prepare_ms": 4.299634999999999,
+          "unpack_ms": 38.949615,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 2048,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 1373.7374940001246,
+          "min_wall_ms": 1351.4883730001657,
+          "sweeps_per_s": 1490.8233988988104,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 171.1713930001224,
+          "min_wall_ms": 169.7677649999605,
+          "sweeps_per_s": 11964.616073426098,
+          "gpu_exec_map_ms": 80.63954500000001,
+          "prepare_ms": 8.768801,
+          "unpack_ms": 79.531785,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 310.8585810000477,
+          "min_wall_ms": 302.2360249999565,
+          "sweeps_per_s": 6588.2048145863655,
+          "gpu_exec_map_ms": 237.16862200012656,
+          "prepare_ms": 8.384884999941278,
+          "unpack_ms": 21.713320000117164,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 168.7014320000344,
+          "min_wall_ms": 164.3326519999846,
+          "sweeps_per_s": 12139.790253822994,
+          "gpu_exec_map_ms": 76.278455,
+          "prepare_ms": 8.948183,
+          "unpack_ms": 79.189154,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 16,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 67.9527549998511,
+          "min_wall_ms": 67.63971899999888,
+          "sweeps_per_s": 235.45770881600106,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 23.592812000060803,
+          "min_wall_ms": 23.494757999969806,
+          "sweeps_per_s": 678.1726569922553,
+          "gpu_exec_map_ms": 23.305701000000003,
+          "prepare_ms": 0.12334400000000001,
+          "unpack_ms": 0.025254,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 36.868465999987166,
+          "min_wall_ms": 33.97647499991763,
+          "sweeps_per_s": 433.97520254858364,
+          "gpu_exec_map_ms": 33.138488000076904,
+          "prepare_ms": 0.3117479998309136,
+          "unpack_ms": 0.03721699999914563,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 7.759619000125895,
+          "min_wall_ms": 7.73492600001191,
+          "sweeps_per_s": 2061.956907902361,
+          "gpu_exec_map_ms": 7.459091,
+          "prepare_ms": 0.178159,
+          "unpack_ms": 0.018831,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 64,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 387.40364299997054,
+          "min_wall_ms": 387.21498399991106,
+          "sweeps_per_s": 165.2023700768474,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 22.642552999968757,
+          "min_wall_ms": 22.620919000019057,
+          "sweeps_per_s": 2826.5363892529394,
+          "gpu_exec_map_ms": 22.176594,
+          "prepare_ms": 0.258749,
+          "unpack_ms": 0.046289,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 36.99698800005535,
+          "min_wall_ms": 36.81968900013999,
+          "sweeps_per_s": 1729.8705505406074,
+          "gpu_exec_map_ms": 33.60168300014266,
+          "prepare_ms": 0.335490999987087,
+          "unpack_ms": 0.09793699996407668,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 9.963802000129363,
+          "min_wall_ms": 9.907118999990416,
+          "sweeps_per_s": 6423.250883464873,
+          "gpu_exec_map_ms": 9.463375,
+          "prepare_ms": 0.268553,
+          "unpack_ms": 0.080443,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 256,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 1099.6172339998793,
+          "min_wall_ms": 1095.3768510000828,
+          "sweeps_per_s": 232.80828281382512,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 59.99517400005061,
+          "min_wall_ms": 58.64694199999576,
+          "sweeps_per_s": 4267.0098764908,
+          "gpu_exec_map_ms": 58.78548,
+          "prepare_ms": 0.7325609999999999,
+          "unpack_ms": 0.25335599999999997,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 44.48418800006948,
+          "min_wall_ms": 44.366681999918,
+          "sweeps_per_s": 5754.853837044303,
+          "gpu_exec_map_ms": 41.38212599991675,
+          "prepare_ms": 0.8544329998585454,
+          "unpack_ms": 0.22899999999026477,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 22.824678000006315,
+          "min_wall_ms": 22.771278999925926,
+          "sweeps_per_s": 11215.930406550715,
+          "gpu_exec_map_ms": 21.701415,
+          "prepare_ms": 0.732137,
+          "unpack_ms": 0.256998,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 512,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 2619.069483999965,
+          "min_wall_ms": 2212.391936000131,
+          "sweeps_per_s": 195.48927706112238,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 85.43196999994507,
+          "min_wall_ms": 66.44389899997805,
+          "sweeps_per_s": 5993.072616730356,
+          "gpu_exec_map_ms": 82.689132,
+          "prepare_ms": 1.848053,
+          "unpack_ms": 0.523143,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 83.56344100002389,
+          "min_wall_ms": 82.34594700002162,
+          "sweeps_per_s": 6127.081339312651,
+          "gpu_exec_map_ms": 79.0338360000078,
+          "prepare_ms": 1.835901000049489,
+          "unpack_ms": 0.3812959998867882,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 42.31510999989041,
+          "min_wall_ms": 41.92736499999228,
+          "sweeps_per_s": 12099.696775013133,
+          "gpu_exec_map_ms": 39.727615,
+          "prepare_ms": 1.7345819999999998,
+          "unpack_ms": 0.532457,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 1024,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 4856.07270100013,
+          "min_wall_ms": 4785.717226000088,
+          "sweeps_per_s": 210.86998960890816,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 97.20292500014693,
+          "min_wall_ms": 96.10583599987876,
+          "sweeps_per_s": 10534.662408548427,
+          "gpu_exec_map_ms": 90.94151600000001,
+          "prepare_ms": 3.763474,
+          "unpack_ms": 1.166404,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 164.17546200000288,
+          "min_wall_ms": 164.13022300002922,
+          "sweeps_per_s": 6237.229288259789,
+          "gpu_exec_map_ms": 156.8768590000218,
+          "prepare_ms": 3.6485439998159563,
+          "unpack_ms": 0.868299999865485,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 76.71029800008,
+          "min_wall_ms": 76.52609799993115,
+          "sweeps_per_s": 13348.924807969486,
+          "gpu_exec_map_ms": 71.294794,
+          "prepare_ms": 3.663509,
+          "unpack_ms": 1.131642,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 2048,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 9237.066650999965,
+          "min_wall_ms": 8931.596248999995,
+          "sweeps_per_s": 221.71540786471348,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 187.0407950000299,
+          "min_wall_ms": 183.799886000088,
+          "sweeps_per_s": 10949.482972416112,
+          "gpu_exec_map_ms": 172.37882299999998,
+          "prepare_ms": 8.473253999999999,
+          "unpack_ms": 2.7127969999999997,
+          "device_used": "vulkan:Tesla T4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 329.1472440000689,
+          "min_wall_ms": 325.97185500003434,
+          "sweeps_per_s": 6222.139292770658,
+          "gpu_exec_map_ms": 315.98469500022475,
+          "prepare_ms": 7.204823000165561,
+          "unpack_ms": 1.6530549999060895,
+          "device_used": "wgpu:Tesla T4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 146.6134489999149,
+          "min_wall_ms": 146.16125399993507,
+          "sweeps_per_s": 13968.704876461836,
+          "gpu_exec_map_ms": 134.710979,
+          "prepare_ms": 7.926366000000001,
+          "unpack_ms": 2.6115359999999996,
+          "device_used": "cuda:Tesla T4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+name: Build cross-platform wheels
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Wheels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build cp312-abi3 wheel (CPython >= 3.12)
+        uses: pypa/cibuildwheel@v4.2.1
+        env:
+          CIBW_BUILD: "cp312-*"
+          CIBW_SKIP: "*i686 *win32 *musl* *universal2"
+          CIBW_CONFIG_SETTINGS: "wheel.py-api=cp312 cmake.define.GPULITE_STABLE_ABI=ON cmake.define.GPULITE_PORTABLE=ON"
+          CIBW_TEST_REQUIRES: "pytest"
+          CIBW_TEST_COMMAND: >-
+            python -c "import gpulite, pprint; pprint.pprint(gpulite.available_devices())" &&
+            pytest -v {project}/tests/test_host_cpp.py {project}/tests/test_all_backends.py
+
+      - name: Build cp311-cp311 wheel (CPython 3.11)
+        uses: pypa/cibuildwheel@v4.2.1
+        env:
+          CIBW_BUILD: "cp311-*"
+          CIBW_SKIP: "*i686 *win32 *musl* *universal2"
+          CIBW_CONFIG_SETTINGS: "cmake.define.GPULITE_PORTABLE=ON"
+          CIBW_TEST_REQUIRES: "pytest"
+          CIBW_TEST_COMMAND: >-
+            python -c "import gpulite, pprint; pprint.pprint(gpulite.available_devices())" &&
+            pytest -v {project}/tests/test_host_cpp.py {project}/tests/test_all_backends.py
+
+      - name: Setup Python 3.12 for Linux host Vulkan test
+        if: startsWith(matrix.os, 'ubuntu-')
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify cp312-abi3 wheel with Mesa Vulkan (llvmpipe) on Linux host
+        if: startsWith(matrix.os, 'ubuntu-')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libvulkan1 mesa-vulkan-drivers
+          python -m venv /tmp/host-test-venv
+          WHL=$(ls -1 wheelhouse/*cp312*abi3*.whl | head -n 1)
+          /tmp/host-test-venv/bin/pip install --no-deps "$WHL"
+          /tmp/host-test-venv/bin/pip install -q numpy pytest
+          (cd /tmp && /tmp/host-test-venv/bin/python -c "import gpulite, pprint; devs = gpulite.available_devices(); pprint.pprint(devs); assert any(d['backend'] == 'vulkan' for d in devs)" && /tmp/host-test-venv/bin/pytest -v "$GITHUB_WORKSPACE/tests/test_host_cpp.py" "$GITHUB_WORKSPACE/tests/test_all_backends.py")
+
+      - name: Upload built wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+          retention-days: 14

@@ -18,8 +18,8 @@
   },
   "parity": {
     "deterministic": {
-      "cpu_s": 0.3652999999999995,
-      "gpu_s": 0.17440000000000033,
+      "cpu_s": 0.34220000000000006,
+      "gpu_s": 0.1836000000000002,
       "max_trace_abs_diff": 3.123283386230469e-05,
       "max_trace_rel_diff": 1.4153703602863067e-05,
       "feature_max_abs_diff": {
@@ -30,9 +30,9 @@
       }
     },
     "stoch_feat_512": {
-      "cpu_s": 18.0176,
-      "gpu_s": 0.5996999999999986,
-      "speedup": 30.044355511088952,
+      "cpu_s": 15.4969,
+      "gpu_s": 0.3048000000000002,
+      "speedup": 50.84284776902884,
       "feature_max_abs_diff": {
         "mean": 1.090424836203141e-06,
         "std": 2.6234691751225725e-06,
@@ -40,10 +40,10 @@
         "kurtosis": 0.0001656496096176241
       },
       "timings": {
-        "init_compile_s": 0.0007999999999981355,
-        "prepare_s": 0.005400000000001626,
-        "gpu_exec_map_s": 0.5914000000000001,
-        "unpack_s": 0.0007000000000019213
+        "init_compile_s": 0.0005000000000023874,
+        "prepare_s": 0.0045999999999999375,
+        "gpu_exec_map_s": 0.29739999999999966,
+        "unpack_s": 0.0006999999999983686
       }
     }
   },
@@ -52,16 +52,16 @@
       "workload": "MPR-Raw",
       "B": 16,
       "total_iters": 64000,
-      "cpu_s": 0.07955000000000112,
-      "cpu_iter_s": 804525.4556882351,
-      "gpu_cold_s": 0.09559999999999746,
-      "gpu_s": 0.07339999999999947,
-      "gpu_iter_s": 871934.6049046385,
-      "speedup": 1.0837874659400777,
+      "cpu_s": 0.09879999999999889,
+      "cpu_iter_s": 647773.279352234,
+      "gpu_cold_s": 0.07939999999999969,
+      "gpu_s": 0.0771000000000015,
+      "gpu_iter_s": 830090.7911802692,
+      "speedup": 1.281452658884526,
       "gpu_timings": {
-        "init_compile_s": 0.0005000000000023874,
-        "prepare_s": 0.000499999999995282,
-        "gpu_exec_map_s": 0.0771000000000015,
+        "init_compile_s": 0.0007000000000019213,
+        "prepare_s": 0.0008000000000016882,
+        "gpu_exec_map_s": 0.07460000000000022,
         "unpack_s": 0.0
       }
     },
@@ -69,33 +69,33 @@
       "workload": "MPR-Raw",
       "B": 64,
       "total_iters": 256000,
-      "cpu_s": 0.307500000000001,
-      "cpu_iter_s": 832520.3252032493,
-      "gpu_cold_s": 0.08780000000000143,
-      "gpu_s": 0.08500000000000085,
-      "gpu_iter_s": 3011764.7058823225,
-      "speedup": 3.617647058823505,
+      "cpu_s": 0.38790000000000013,
+      "cpu_iter_s": 659963.9082237688,
+      "gpu_cold_s": 0.11049999999999827,
+      "gpu_s": 0.10109999999999886,
+      "gpu_iter_s": 2532146.389713184,
+      "speedup": 3.836795252225564,
       "gpu_timings": {
-        "init_compile_s": 0.0005000000000023874,
-        "prepare_s": 0.0005999999999986017,
-        "gpu_exec_map_s": 0.08380000000000365,
-        "unpack_s": 0.0
+        "init_compile_s": 0.0005999999999986017,
+        "prepare_s": 0.0006999999999983686,
+        "gpu_exec_map_s": 0.09750000000000014,
+        "unpack_s": 9.999999999976694e-05
       }
     },
     {
       "workload": "MPR-Raw",
       "B": 256,
       "total_iters": 1024000,
-      "cpu_s": 1.1842499999999987,
-      "cpu_iter_s": 864682.2883681664,
-      "gpu_cold_s": 0.1897999999999982,
-      "gpu_s": 0.12049999999999983,
-      "gpu_iter_s": 8497925.31120333,
-      "speedup": 9.827800829875521,
+      "cpu_s": 2.276250000000001,
+      "cpu_iter_s": 449862.7127951673,
+      "gpu_cold_s": 0.21990000000000265,
+      "gpu_s": 0.1518000000000015,
+      "gpu_iter_s": 6745718.05006581,
+      "speedup": 14.995059288537409,
       "gpu_timings": {
-        "init_compile_s": 0.0005999999999986017,
-        "prepare_s": 0.0012000000000043087,
-        "gpu_exec_map_s": 0.11090000000000089,
+        "init_compile_s": 0.0009000000000014552,
+        "prepare_s": 0.004599999999996385,
+        "gpu_exec_map_s": 0.13179999999999836,
         "unpack_s": 0.0
       }
     },
@@ -103,17 +103,17 @@
       "workload": "MPR-Raw",
       "B": 512,
       "total_iters": 2048000,
-      "cpu_s": 3.0722999999999985,
-      "cpu_iter_s": 666601.5688572082,
-      "gpu_cold_s": 0.2487999999999957,
-      "gpu_s": 0.17300000000000182,
-      "gpu_iter_s": 11838150.289017217,
-      "speedup": 17.758959537572057,
+      "cpu_s": 4.884399999999999,
+      "cpu_iter_s": 419294.07910900016,
+      "gpu_cold_s": 0.24749999999999517,
+      "gpu_s": 0.1472999999999942,
+      "gpu_iter_s": 13903598.099117994,
+      "speedup": 33.15953835709566,
       "gpu_timings": {
-        "init_compile_s": 0.0006999999999948159,
-        "prepare_s": 0.004300000000000637,
-        "gpu_exec_map_s": 0.15079999999999671,
-        "unpack_s": 0.0002000000000066393
+        "init_compile_s": 0.0007000000000019213,
+        "prepare_s": 0.0033999999999991815,
+        "gpu_exec_map_s": 0.13949999999999818,
+        "unpack_s": 0.0
       }
     },
     {
@@ -122,15 +122,15 @@
       "total_iters": 4096000,
       "cpu_s": null,
       "cpu_iter_s": null,
-      "gpu_cold_s": 0.2547999999999959,
-      "gpu_s": 0.24920000000000186,
-      "gpu_iter_s": 16436597.11075429,
+      "gpu_cold_s": 0.24219999999999686,
+      "gpu_s": 0.2366000000000028,
+      "gpu_iter_s": 17311918.850380182,
       "speedup": null,
       "gpu_timings": {
-        "init_compile_s": 0.0018000000000029104,
-        "prepare_s": 0.006800000000005468,
-        "gpu_exec_map_s": 0.23899999999999721,
-        "unpack_s": 0.00019999999999953388
+        "init_compile_s": 0.0013999999999967372,
+        "prepare_s": 0.006899999999994577,
+        "gpu_exec_map_s": 0.22860000000000014,
+        "unpack_s": 0.0
       }
     },
     {
@@ -139,31 +139,31 @@
       "total_iters": 8192000,
       "cpu_s": null,
       "cpu_iter_s": null,
-      "gpu_cold_s": 0.5422000000000011,
-      "gpu_s": 0.4089999999999989,
-      "gpu_iter_s": 20029339.853300788,
+      "gpu_cold_s": 0.4614000000000047,
+      "gpu_s": 0.3965999999999994,
+      "gpu_iter_s": 20655572.36510341,
       "speedup": null,
       "gpu_timings": {
-        "init_compile_s": 0.0007999999999981355,
-        "prepare_s": 0.012399999999999523,
-        "gpu_exec_map_s": 0.39859999999999474,
-        "unpack_s": 0.0
+        "init_compile_s": 0.000499999999995282,
+        "prepare_s": 0.011699999999997601,
+        "gpu_exec_map_s": 0.3850999999999942,
+        "unpack_s": 0.00019999999999953388
       }
     },
     {
       "workload": "MPR-StochFeat",
       "B": 16,
       "total_iters": 64000,
-      "cpu_s": 0.6330999999999989,
-      "cpu_iter_s": 101089.87521718546,
-      "gpu_cold_s": 0.12019999999999698,
-      "gpu_s": 0.11670000000000158,
-      "gpu_iter_s": 548414.7386460936,
-      "speedup": 5.425021422450645,
+      "cpu_s": 0.4164500000000011,
+      "cpu_iter_s": 153679.91355504823,
+      "gpu_cold_s": 0.10329999999999728,
+      "gpu_s": 0.10090000000000288,
+      "gpu_iter_s": 634291.3776015677,
+      "speedup": 4.127353815658962,
       "gpu_timings": {
-        "init_compile_s": 0.0005000000000023874,
-        "prepare_s": 0.0009000000000014552,
-        "gpu_exec_map_s": 0.10540000000000305,
+        "init_compile_s": 0.00039999999999906777,
+        "prepare_s": 0.0005999999999986017,
+        "gpu_exec_map_s": 0.09120000000000061,
         "unpack_s": 9.999999999621423e-05
       }
     },
@@ -171,16 +171,16 @@
       "workload": "MPR-StochFeat",
       "B": 64,
       "total_iters": 256000,
-      "cpu_s": 1.7127000000000017,
-      "cpu_iter_s": 149471.5945582996,
-      "gpu_cold_s": 0.3136999999999972,
-      "gpu_s": 0.13340000000000174,
-      "gpu_iter_s": 1919040.479760095,
-      "speedup": 12.838830584707491,
+      "cpu_s": 1.6497499999999974,
+      "cpu_iter_s": 155175.02651916983,
+      "gpu_cold_s": 0.19469999999999743,
+      "gpu_s": 0.12360000000000326,
+      "gpu_iter_s": 2071197.4110031815,
+      "speedup": 13.34749190938474,
       "gpu_timings": {
-        "init_compile_s": 0.001300000000000523,
-        "prepare_s": 0.0007999999999981355,
-        "gpu_exec_map_s": 0.11240000000000094,
+        "init_compile_s": 0.0009999999999976694,
+        "prepare_s": 0.0005999999999986017,
+        "gpu_exec_map_s": 0.11090000000000089,
         "unpack_s": 0.00010000000000331966
       }
     },
@@ -188,34 +188,34 @@
       "workload": "MPR-StochFeat",
       "B": 256,
       "total_iters": 1024000,
-      "cpu_s": 8.153599999999997,
-      "cpu_iter_s": 125588.69701726848,
-      "gpu_cold_s": 0.5246999999999957,
-      "gpu_s": 0.17249999999999943,
-      "gpu_iter_s": 5936231.88405799,
-      "speedup": 47.267246376811734,
+      "cpu_s": 7.950999999999997,
+      "cpu_iter_s": 128788.8315935103,
+      "gpu_cold_s": 0.23399999999999466,
+      "gpu_s": 0.1529999999999987,
+      "gpu_iter_s": 6692810.457516397,
+      "speedup": 51.96732026143833,
       "gpu_timings": {
-        "init_compile_s": 0.0010000000000047748,
-        "prepare_s": 0.001599999999996271,
-        "gpu_exec_map_s": 0.16370000000000573,
-        "unpack_s": 0.0005000000000023874
+        "init_compile_s": 0.0007000000000019213,
+        "prepare_s": 0.0013999999999967372,
+        "gpu_exec_map_s": 0.14440000000000452,
+        "unpack_s": 0.0002999999999957481
       }
     },
     {
       "workload": "MPR-StochFeat",
       "B": 512,
       "total_iters": 2048000,
-      "cpu_s": 16.8219,
-      "cpu_iter_s": 121746.05722302475,
-      "gpu_cold_s": 0.6009999999999991,
-      "gpu_s": 0.2097999999999871,
-      "gpu_iter_s": 9761677.788370475,
-      "speedup": 80.18064823642055,
+      "cpu_s": 16.067099999999996,
+      "cpu_iter_s": 127465.44180343687,
+      "gpu_cold_s": 0.3001000000000005,
+      "gpu_s": 0.2138000000000062,
+      "gpu_iter_s": 9579045.83723078,
+      "speedup": 75.15014031805205,
       "gpu_timings": {
-        "init_compile_s": 0.0005999999999914962,
-        "prepare_s": 0.004099999999993997,
-        "gpu_exec_map_s": 0.20350000000000534,
-        "unpack_s": 0.0006999999999948159
+        "init_compile_s": 0.0004999999999881766,
+        "prepare_s": 0.00359999999999161,
+        "gpu_exec_map_s": 0.20570000000000732,
+        "unpack_s": 0.0005999999999914962
       }
     },
     {
@@ -224,15 +224,15 @@
       "total_iters": 4096000,
       "cpu_s": null,
       "cpu_iter_s": null,
-      "gpu_cold_s": 0.3370999999999924,
-      "gpu_s": 0.3417999999999921,
-      "gpu_iter_s": 11983616.149795478,
+      "gpu_cold_s": 0.34890000000000043,
+      "gpu_s": 0.34890000000000043,
+      "gpu_iter_s": 11739753.511034666,
       "speedup": null,
       "gpu_timings": {
         "init_compile_s": 0.00039999999999906777,
-        "prepare_s": 0.007100000000008322,
-        "gpu_exec_map_s": 0.331799999999987,
-        "unpack_s": 0.0016999999999995907
+        "prepare_s": 0.0069000000000016826,
+        "gpu_exec_map_s": 0.339500000000001,
+        "unpack_s": 0.0011999999999972033
       }
     },
     {
@@ -241,15 +241,15 @@
       "total_iters": 8192000,
       "cpu_s": null,
       "cpu_iter_s": null,
-      "gpu_cold_s": 0.6107999999999976,
-      "gpu_s": 0.5857000000000028,
-      "gpu_iter_s": 13986682.602014616,
+      "gpu_cold_s": 0.623500000000007,
+      "gpu_s": 0.6140000000000043,
+      "gpu_iter_s": 13342019.543973848,
       "speedup": null,
       "gpu_timings": {
         "init_compile_s": 0.0005999999999914962,
-        "prepare_s": 0.013099999999994338,
-        "gpu_exec_map_s": 0.5686000000000035,
-        "unpack_s": 0.002600000000001046
+        "prepare_s": 0.012299999999996203,
+        "gpu_exec_map_s": 0.6079000000000008,
+        "unpack_s": 0.0033999999999991815
       }
     }
   ],
@@ -269,7 +269,7 @@
     "[warning] Unsatisfied version 7.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/services (required ^7.6.6)",
     "[warning] Unsatisfied version 4.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/settingregistry (required ^4.6.6)",
     "[warning] Disabling terminals plugin because they are not available on the server",
-    "[warning] Trying to send message on removed socket for kernel a489aaea-8336-4c30-8013-feaaf619d845",
-    "[warning] Trying to send message on removed socket for kernel a489aaea-8336-4c30-8013-feaaf619d845"
+    "[warning] Trying to send message on removed socket for kernel a2971bde-5de4-4eed-a527-d5b25fa5fa2e",
+    "[warning] Trying to send message on removed socket for kernel a2971bde-5de4-4eed-a527-d5b25fa5fa2e"
   ]
 }

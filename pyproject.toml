@@ -5,9 +5,13 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "gpulite"
 version = "0.1.0"
-description = "WebGPU vs WASM-SIMD Montbrio-Pazo-Roxin parameter sweeps in JupyterLite"
+description = "Multi-backend C++/WGSL/Vulkan/WebGPU/Metal/CUDA/HIP Montbrio-Pazo-Roxin parameter sweeps"
 requires-python = ">=3.11"
 dependencies = ["numpy"]
+
+[project.optional-dependencies]
+webgpu = ["wgpu>=0.19"]
+dev = ["pytest", "wgpu>=0.19"]
 
 [tool.scikit-build]
 cmake.version = ">=3.19"

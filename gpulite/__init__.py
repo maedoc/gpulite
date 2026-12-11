@@ -253,6 +253,7 @@ def sweep_cpu(spec: SweepSpec, *, row_seed_offset: int = 0) -> dict[str, Any]:
         spec.nsig1,
         row_seed_offset,
     )
+    out["backend"] = "cpu"
     out["device_used"] = f"cpu:{_gpulite_cpp.build_arch()}"
     return out
 
@@ -261,30 +262,176 @@ def build_arch() -> str:
     return _gpulite_cpp.build_arch()
 
 
-try:
-    from .webgpu_runner import sweep, sweep_webgpu, webgpu_device_info
-except ImportError:
-    # pyjs is only present in the emscripten-wasm32 runtime.
-    async def webgpu_device_info() -> dict[str, Any]:
-        return {"available": False, "reason": "not running in browser WASM runtime"}
+def _spec_cpp_args(spec: SweepSpec) -> tuple[Any, ...]:
+    return (
+        int(spec.n_sweep),
+        int(spec.n_steps),
+        int(spec.n_nodes),
+        float(spec.dt),
+        int(spec.istep),
+        bool(spec.retain_traces),
+        bool(spec.compute_features),
+        np.ascontiguousarray(spec.indptr, dtype=np.int32).reshape(-1),
+        np.ascontiguousarray(spec.indices, dtype=np.int32).reshape(-1),
+        np.ascontiguousarray(spec.weights, dtype=np.float32).reshape(-1),
+        np.ascontiguousarray(spec.idelays, dtype=np.uint32).reshape(-1),
+        float(spec.cfun_a),
+        float(spec.cfun_b),
+        np.ascontiguousarray(spec.coupling_scale, dtype=np.float32).reshape(-1),
+        np.ascontiguousarray(spec.params, dtype=np.float32).reshape(-1),
+        np.ascontiguousarray(spec.x0, dtype=np.float32).reshape(-1),
+        bool(spec.noise_active),
+        int(spec.noise_seed),
+        float(spec.nsig0),
+        float(spec.nsig1),
+        0,
+    )
 
-    async def sweep_webgpu(spec: SweepSpec) -> dict[str, Any]:
-        raise RuntimeError("WebGPU sweep requires the JupyterLite WASM runtime")
 
-    async def sweep(spec: SweepSpec, *, device: str = "auto") -> dict[str, Any]:
-        if device in ("auto", "cpu"):
+def _run_native_backend(backend: str, fn: Any, spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    import time as _time
+
+    t0 = _time.perf_counter()
+    out = fn(*_spec_cpp_args(spec), int(device_index))
+    wall_s = _time.perf_counter() - t0
+    dev_name = str(out.get("device_name") or backend)
+    out["backend"] = backend
+    out["device_used"] = f"{backend}:{dev_name}"
+    out.setdefault("wall_s", wall_s)
+    return out
+
+
+def available_devices() -> list[dict[str, Any]]:
+    """Return available CPU and GPU execution backends on this machine."""
+    import sys as _sys
+
+    devs: list[dict[str, Any]] = [
+        {
+            "backend": "cpu",
+            "index": 0,
+            "id": "cpu:0",
+            "name": f"cpu:{_gpulite_cpp.build_arch()}",
+            "is_hardware_gpu": False,
+            "supports_fp64": True,
+        }
+    ]
+    if _sys.platform == "emscripten":
+        return devs
+    devs.extend(dict(d) for d in _gpulite_cpp.available_native_devices())
+    try:
+        from .wgpu_native_runner import enumerate_wgpu_adapters
+
+        devs.extend(enumerate_wgpu_adapters())
+    except Exception:
+        pass
+    return devs
+
+
+def sweep_vulkan(spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    return _run_native_backend("vulkan", _gpulite_cpp.run_vulkan_sweep, spec, device_index=device_index)
+
+
+def sweep_metal(spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    return _run_native_backend("metal", _gpulite_cpp.run_metal_sweep, spec, device_index=device_index)
+
+
+def sweep_cuda(spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    return _run_native_backend("cuda", _gpulite_cpp.run_cuda_sweep, spec, device_index=device_index)
+
+
+def sweep_hip(spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    return _run_native_backend("hip", _gpulite_cpp.run_hip_sweep, spec, device_index=device_index)
+
+
+def sweep_wgpu_native(spec: SweepSpec, *, device_index: int = -1) -> dict[str, Any]:
+    from .wgpu_native_runner import sweep_wgpu_native as _sweep_wgpu_native
+
+    return _sweep_wgpu_native(spec, device_index=device_index)
+
+
+def sweep_sync(
+    spec: SweepSpec, *, device: str = "auto", device_index: int = -1
+) -> dict[str, Any]:
+    """Synchronously execute an MPR sweep on the requested or best available backend."""
+    import sys as _sys
+
+    if device == "cpu":
+        return sweep_cpu(spec)
+    if device == "vulkan":
+        return sweep_vulkan(spec, device_index=device_index)
+    if device == "metal":
+        return sweep_metal(spec, device_index=device_index)
+    if device == "cuda":
+        return sweep_cuda(spec, device_index=device_index)
+    if device == "hip":
+        return sweep_hip(spec, device_index=device_index)
+    if device in ("wgpu", "webgpu"):
+        if _sys.platform == "emscripten":
+            raise RuntimeError("Synchronous WebGPU sweep is unavailable in browser WASM; await sweep()")
+        return sweep_wgpu_native(spec, device_index=device_index)
+    if device == "auto":
+        if _sys.platform == "emscripten":
             return sweep_cpu(spec)
-        raise RuntimeError(f"Requested device {device!r} unavailable outside browser WASM")
+        devs = available_devices()
+        for pref in ("metal", "cuda", "hip", "vulkan", "wgpu"):
+            for d in devs:
+                if d.get("backend") == pref and d.get("is_hardware_gpu"):
+                    return sweep_sync(spec, device=pref, device_index=int(d.get("index", 0)))
+        return sweep_cpu(spec)
+    raise ValueError(
+        f"Unknown sweep device {device!r}; expected 'auto', 'cpu', 'vulkan', "
+        "'metal', 'cuda', 'hip', 'wgpu', or 'webgpu'"
+    )
+
+
+import sys as _gpulite_sys
+
+if _gpulite_sys.platform == "emscripten":
+    from .webgpu_runner import sweep_webgpu, webgpu_device_info
+    from .webgpu_runner import sweep as _wasm_sweep
+
+    async def sweep(
+        spec: SweepSpec, *, device: str = "auto", device_index: int = -1
+    ) -> dict[str, Any]:
+        if device in ("auto", "cpu", "webgpu"):
+            return await _wasm_sweep(spec, device=device)
+        if device in ("vulkan", "metal", "cuda", "hip", "wgpu"):
+            raise RuntimeError(f"Backend {device!r} is unavailable inside browser WASM")
+        raise ValueError(f"Unknown sweep device {device!r}")
+
+else:
+    async def webgpu_device_info(device_index: int = -1) -> dict[str, Any]:
+        from .wgpu_native_runner import wgpu_device_info as _wgpu_info
+
+        return _wgpu_info(device_index=device_index)
+
+    async def sweep_webgpu(
+        spec: SweepSpec, *, device_index: int = -1, sync_per_chunk: bool = True
+    ) -> dict[str, Any]:
+        del sync_per_chunk
+        return sweep_wgpu_native(spec, device_index=device_index)
+
+    async def sweep(
+        spec: SweepSpec, *, device: str = "auto", device_index: int = -1
+    ) -> dict[str, Any]:
+        return sweep_sync(spec, device=device, device_index=device_index)
 
 
 __all__ = [
     "Connectome76",
     "SweepSpec",
+    "available_devices",
     "build_arch",
     "build_mpr_sweep",
     "load_connectivity_76",
     "sweep",
     "sweep_cpu",
+    "sweep_cuda",
+    "sweep_hip",
+    "sweep_metal",
+    "sweep_sync",
+    "sweep_vulkan",
     "sweep_webgpu",
+    "sweep_wgpu_native",
     "webgpu_device_info",
 ]

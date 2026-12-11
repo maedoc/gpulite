@@ -1,89 +1,109 @@
-# `gpulite` — WebGPU vs. WASM-SIMD128 Parameter Sweeps in JupyterLite
+# `gpulite` — Multi-Backend Parameter Sweeps (CPU SIMD, WebGPU, Vulkan, Metal, CUDA, HIP)
 
-Minimal proof-of-concept porting [The Virtual Brain (TVB)](https://github.com/the-virtual-brain/tvb-root) fused **Montbrio–Pazó–Roxin (MPR) + 2-step Heun + delayed CSR connectivity + `TemporalAverage` monitor + online 4th-order Pébay moments (`mean`, `std`, `skewness`, `kurtosis`)** from native Vulkan (`tvb-root` PR #828) into a static JupyterLite site (`xeus-python`), comparing:
-
-1. **WASM CPU (`-O3 -msimd128 -ffp-contract=off`)** compiled via Emscripten 4.0.9 + nanobind inside `xeus-python`
-2. **Browser WebGPU** orchestrated via `pyjs` + 6 WGSL compute shaders (`f32` MPR Heun2 + Dekker–Knuth `ds64` accumulation & moments)
+Portable C++17 / WGSL proof-of-concept porting [The Virtual Brain (TVB)](https://github.com/the-virtual-brain/tvb-root) fused **Montbrió–Pazó–Roxin (MPR) + 2-step Heun + delayed CSR connectivity + `TemporalAverage` monitor + online 4th-order Pébay moments (`mean`, `std`, `skewness`, `kurtosis`)** across desktop, datacenter, macOS, and static browser runtimes from a single 76-region source-of-truth core (`224 KB` native portable wheel, zero bundled GPU compilers).
 
 **Live JupyterLite Notebook (GitHub Pages):**
 `https://maedoc.github.io/gpulite/lab/index.html?path=mpr_cpu_vs_webgpu.ipynb`
 
-> Open in a WebGPU-enabled browser (Chrome / Edge / Chromium with Vulkan/Metal/D3D12) and run all cells (`Run -> Run All Cells`). On browsers without WebGPU, `await gpulite.sweep(spec, device="auto")` automatically falls back to `wasm32-simd128` CPU.
+> Open in a WebGPU-enabled browser (Chrome / Edge / Chromium) and run all cells (`Run -> Run All Cells`). Outside the browser, `gpulite.sweep_sync(spec, device="auto")` picks the first available hardware GPU (`metal` -> `cuda` -> `hip` -> `vulkan` -> `wgpu`) or falls back to C++17 SIMD CPU.
 
 ---
 
-## Architecture
+## Architecture & Supported Backends
 
-Instead of compiling Dawn/WebGPU C++ calls through `-sJSPI` or `-sASYNCIFY` (unavailable in stock `xeus-python` `emscripten-forge-4x`), async WebGPU orchestration lives in a small Python/JS layer underneath the user API, while the Emscripten WASM `SIDE_MODULE` (`_gpulite_cpp`) stays synchronous and zero-overhead:
+| Tier / Backend | Execution Path | Shader / Kernel Format | Runtime Dependency | Verified Hardware |
+|---|---|---|---|---|
+| **CPU (`cpu`)** | C++17 `#pragma omp simd` (`-ffp-contract=off`), FP64 stats | Native C++ (`_gpulite_cpp`) | None (`numpy`) | x86_64 AVX2, WASM `simd128` |
+| **Browser WebGPU (`webgpu`)** | JupyterLite `xeus-python` + `pyjs` -> JS `navigator.gpu` | 6 WGSL shaders (`f32` + Dekker–Knuth `ds64`) | WebGPU browser | Chrome on Tesla T4 |
+| **Native `wgpu` (`wgpu`)** | `gpulite.wgpu_native_runner` (`wgpu-py` / `wgpu-native`) | Same 6 WGSL shaders (`ds64`) | Optional `pip install wgpu` | Tesla T4 (Vulkan), Mesa `llvmpipe` |
+| **Native Vulkan 1.1 (`vulkan`)** | `src/vk_runner.hpp` (`dlopen` `libvulkan`, zero SDK build dep) | WGSL -> AOT SPIR-V 1.1 ([tools/compile_shaders.py](tools/compile_shaders.py)) | System Vulkan loader + ICD | Tesla T4, Mesa `llvmpipe` |
+| **Apple Metal (`metal`)** | `src/metal_runner.mm` (ARC Obj-C++, `MTLResourceStorageModeShared`) | WGSL -> AOT MSL 2.3 via `gpulite-naga-msl` | macOS Metal framework | Built on `macos-15` CI; ready for macOS test |
+| **CUDA (`cuda`)** | `src/cuda_hip_runner.hpp` (`dlopen` driver + NVRTC), real FP64 stats | Headerless C++ kernel source ([src/cuda_hip_kernels.hpp](src/cuda_hip_kernels.hpp)) | NVIDIA Driver + NVRTC | Tesla T4 (CUDA 13.0) |
+| **HIP / ROCm (`hip`)** | Same C++ runner + kernel source (`dlopen` `libamdhip64` + `libhiprtc`) | Shared with CUDA (`kCudaHipKernelPart*`) | AMD ROCm / HIP runtime | Clean unavailable error without ROCm |
 
 ```text
-User Notebook (xeus-python top-level await)
-  await gpulite.sweep(spec, device="auto")
-       │
-       ├──▶ gpulite._gpulite_cpp (C++17 nanobind WASM SIDE_MODULE, -msimd128)
-       │      ├─ run_cpu_sweep()       ──▶ 8-lane WASM SIMD128 CPU reference
-       │      ├─ prepare_gpu_sweep()   ──▶ Arena layout, CSR/state packing, 512-step chunk tapes
-       │      └─ unpack_gpu_sweep()    ──▶ IEEE-754 binary64 moments + f32 traces + flags
-       │
-       └──▶ gpulite.webgpu_runner (pyjs zero-copy TypedArray view=True <-> WebGPU JS singleton)
-              ├─ navigator.gpu.requestAdapter / requestDevice
-              ├─ Static, Sim, MonFeat, Out, Flags (atomic<u32>), DirectoryUBO, Dynamic PC UBO
-              └─ 6 WGSL compute pipelines:
-                   0_ring_init -> 1_proj_csr_2step -> 2_mpr_heun_fused
-                   -> 3_mon_window_avg -> 4_feat_online_update -> 5_feat_online_finalize
+  gpulite.sweep_sync(spec, device=...)   /   await gpulite.sweep(spec, device=...)
+        │
+        ├──▶ gpulite._gpulite_cpp (C++17 nanobind extension: WASM SIDE_MODULE or portable cp311 / cp312-abi3)
+        │      ├─ run_cpu_sweep()              ──▶ SIMD C++17 reference + IEEE binary64 stats
+        │      ├─ prepare_gpu_sweep()          ──▶ CSR/state packing, Arena directory, 512-step chunk tapes
+        │      ├─ unpack_gpu_sweep()           ──▶ IEEE-754 binary64 moments + f32 traces + non-finite flags
+        │      ├─ run_vulkan_sweep()           ──▶ AOT SPIR-V 1.1 (`src/gpulite_vk_spv.hpp`) + dlopen libvulkan
+        │      ├─ run_metal_sweep()            ──▶ AOT MSL 2.3 (`src/gpulite_metal_msl.hpp`) on macOS
+        │      └─ run_cuda_sweep() / run_hip_sweep() ──▶ Runtime NVRTC / HIPRTC + real binary64 stats
+        │
+        ├──▶ gpulite.webgpu_runner (JupyterLite pyjs TypedArray <-> Browser WebGPU singleton)
+        └──▶ gpulite.wgpu_native_runner (optional wgpu-py native WGSL runner)
 ```
 
 The bundled 76-region TVB default connectome ([gpulite/data/connectivity_76.npz](gpulite/data/connectivity_76.npz)) has `1,494` off-diagonal CSR edges (`idelays` in `[33, 923]` steps at `dt = 0.05 ms`, `speed = 3.0 mm/ms`, giving ring capacity `H_cap = 1024`).
 
 ---
 
-## Colab Tesla T4 Benchmarks (Hardware WebGPU in Headless Chrome)
+## Colab Tesla T4 Multi-Backend Benchmarks
 
-Measured end-to-end inside JupyterLite (`xeus-python` `wasm32-simd128`) running in headless Chrome (`--enable-unsafe-webgpu`, NVIDIA Turing Tesla T4 via Dawn/Vulkan) — raw JSON in [benchmarks/colab_t4_results.json](benchmarks/colab_t4_results.json) — alongside native C++/Vulkan 1.1 baselines from `the-virtual-brain/tvb-root` PR #828 on the same Colab Tesla T4 GPU tier (`4,000` steps, `dt = 0.05 ms`, `period = 0.5 ms`):
+### 1. Native Python Multi-Backend Parity & Throughput ([benchmarks/colab_t4_all_backends.json](benchmarks/colab_t4_all_backends.json))
 
-### 1. Correctness Parity (WebGPU vs. WASM SIMD128 CPU)
+Measured on Colab NVIDIA **Tesla T4** (`driver 580.82.07`, CUDA 13.0 NVRTC, Vulkan 1.4.312) vs portable C++17 CPU (`cpu:host`, `2` vCPU). Cold first-call time reflects pipeline/PTX compilation (subsequent calls reuse cached pipelines and arenas).
 
-| Benchmark | Config | Trace `max abs diff` (`rel`) | Feature `mean` | `std` | `skewness` | `kurtosis` | Non-finite |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **Deterministic Trace Sweep** | `B=64`, `2000` steps, `(64, 200, 2, 76)` | `3.123e-05` (`1.415e-05`) | `2.24e-07` | `9.99e-07` | `7.01e-05` | `2.77e-04` | `0` |
-| **Stochastic `MPR-StochFeat`** | `B=512`, `4000` steps, Philox seed `19`, `nsig=(0.01, 0.02)`, WGSL `ds64` | — | `1.09e-06` | `2.62e-06` | `2.96e-05` | `1.66e-04` | `0` |
+#### Cold First-Call Compile + Parity (`det_64`, `det_512`, `stoch_512`)
 
-### 2. Browser WebGPU vs. WASM CPU vs. Native Vulkan 1.1 (`B = 512`, `4,000` steps)
-
-| Workload | WASM SIMD128 CPU (1 vCPU) | Native C++ OpenMP (`tvb-root` PR #828, 2 vCPU) | Native Vulkan 1.1 `ds64` (`tvb-root` PR #828) | **Browser WebGPU `ds64` (`gpulite`)** | Speedup vs. WASM CPU |
-|---|---:|---:|---:|---:|---:|
-| **`MPR-Raw`** (det, no monitor) | `3.072 s` (`666.6 k iter/s`) | `4.300 s` (`476.3 k iter/s`) | `0.175 s` (`11.68 M iter/s`) | **`0.173 s` (`11.84 M iter/s`)** | **`17.8x`** |
-| **`MPR-StochFeat`** (`nsig`, `ds64` 4 moments) | `16.822 s` (`121.7 k iter/s`) | `13.510 s` (`151.6 k iter/s`) | `0.324 s` (`6.32 M iter/s`) | **`0.210 s` (`9.76 M iter/s`)** | **`80.2x`** |
-
-> `MPR-StochFeat` in `gpulite` exceeds the earlier native Vulkan `ds64` baseline because `gpulite`'s planner + `2_mpr_heun_fused.wgsl` + `3_mon_window_avg.wgsl` perform a **2-sample fused `MonWindowAvg`** update whenever `accum_cnt + 2 <= istep`, halving monitor pass dispatches and `win_acc` `ds64` read-modify-writes.
-
-### 3. Batch Scaling on Colab Tesla T4 (`4,000` steps, 76 regions)
-
-| Workload | `B = 16` | `B = 64` | `B = 256` | `B = 512` | `B = 1024` | `B = 2048` |
+| Backend | Cold First Call (`init/compile`) | `det_64` Trace Max Diff | `det_512` (`1000` steps) Feat Max Diff | `stoch_512` Median Diff | `stoch_512` p99.9 Diff | Non-finite |
 |---|---:|---:|---:|---:|---:|---:|
-| **`MPR-Raw` (WebGPU)** | `0.87 M/s` (`1.1x`) | `3.01 M/s` (`3.6x`) | `8.50 M/s` (`9.8x`) | `11.84 M/s` (`17.8x`) | `16.44 M/s` | **`20.03 M/s`** |
-| **`MPR-StochFeat` (WebGPU)** | `0.55 M/s` (`5.4x`) | `1.92 M/s` (`12.8x`) | `5.94 M/s` (`47.3x`) | `9.76 M/s` (`80.2x`) | `11.98 M/s` | **`13.99 M/s`** |
+| **`cpu`** | `2.0 ms` (`0.0 ms`) | `0` | `0` | `0` | `0` | `0` |
+| **`cuda`** | `194.1 ms` (`193.4 ms`) | `2.384e-07` | `3.829e-05` | `4.002e-07` | `1.204e-03` | `0` |
+| **`vulkan`** | `124.9 ms` (`119.2 ms`) | `2.384e-07` | `3.829e-05` | `8.371e-07` | `3.499e-03` | `0` |
+| **`wgpu`** | `995.9 ms` (`632.0 ms`) | `2.384e-07` | `3.829e-05` | `8.371e-07` | `3.499e-03` | `0` |
+
+> In `stoch_512` (`1000` steps, `nsig=(0.05, 0.05)`), `99.9%` of the `77,824` series agree to `< 3.5e-03` across all GPU backends; one noise-driven critical node at `row=372, node=24` exhibits a timing shift across a saddle-node spike threshold (`max kurtosis diff = 0.293` on `cuda`, `3.850` on `vulkan`/`wgpu`). All `21/21` parity tests in [tests/test_all_backends.py](tests/test_all_backends.py) pass on T4 (`cpu`, `cuda`, `vulkan`, `wgpu`) and locally on Mesa `llvmpipe` (`20/20` tests including `tests/test_host_cpp.py`).
+
+#### Warm Steady-State Wall Time & Speedup vs Native CPU (`B = 2048`)
+
+| Workload | `cpu:host` (2 vCPU) | **`cuda`** (NVRTC, FP64 stats) | **`vulkan`** (AOT SPIR-V 1.1 `ds64`) | **`wgpu`** (`wgpu-py` WGSL `ds64`) |
+|---|---:|---:|---:|---:|
+| **`MPR-Raw`** (`B=2048`, `400` steps, `retain_traces=True`) | `1373.7 ms` (`1,491 sw/s`) | **`168.7 ms` (`12,140 sw/s`, `8.1x`)** | **`171.2 ms` (`11,965 sw/s`, `8.0x`)** | `310.9 ms` (`6,588 sw/s`, `4.4x`) |
+| **`MPR-StochFeat`** (`B=2048`, `1000` steps, `nsig=0.05`, 4 moments) | `9237.1 ms` (`222 sw/s`) | **`146.6 ms` (`13,969 sw/s`, `63.0x`)** | **`187.0 ms` (`10,950 sw/s`, `49.4x`)** | `329.1 ms` (`6,222 sw/s`, `28.1x`) |
+
+Notice that WGSL -> AOT SPIR-V 1.1 with emulated `ds64` (`187.0 ms`) runs within **1.28x** of hand-written NVRTC CUDA with native hardware FP64 (`146.6 ms`) on `MPR-StochFeat` (`B = 2048`) while remaining a `~125 ms` cold-init AOT Vulkan module with zero runtime compiler.
+
+### 2. Browser JupyterLite WebGPU vs. WASM-SIMD128 ([benchmarks/colab_t4_results.json](benchmarks/colab_t4_results.json))
+
+Measured end-to-end inside JupyterLite (`xeus-python` `wasm32-simd128`) running in headless Chrome (`--enable-unsafe-webgpu`, Tesla T4 via Dawn/Vulkan, `4,000` steps, `dt = 0.05 ms`, `period = 0.5 ms`):
+
+| Benchmark / Batch | WASM `simd128` CPU | **Browser WebGPU `ds64`** | Speedup | Parity / Notes |
+|---|---:|---:|---:|---|
+| **Deterministic Trace (`B=64`, `2000` steps)** | `0.342 s` (`374.1 k iter/s`) | **`0.184 s` (`0.70 M iter/s`)** | `1.9x` | `trace diff = 3.123e-05`, `kurt diff = 2.773e-04` |
+| **`MPR-StochFeat` (`B=512`, `4000` steps)** | `15.497 s` (`132.2 k iter/s`) | **`0.305 s` (`6.72 M iter/s`)** | **`50.8x`** | `kurt diff = 1.656e-04`, `had_nonfinite = 0` |
+| **`MPR-Raw` (`B=512` / `B=2048`, `4000` steps)** | `4.884 s` (`419.3 k/s`) | **`0.147 s` (`13.90 M/s`)** / **`0.397 s` (`20.66 M/s`)** | `33.2x` (`B=512`) | — |
+| **`MPR-StochFeat` (`B=512` / `B=2048`, `4000` steps)** | `16.067 s` (`127.5 k/s`) | **`0.214 s` (`9.58 M/s`)** / **`0.614 s` (`13.34 M/s`)** | `75.2x` (`B=512`) | — |
 
 ---
 
-## Key WebGPU / WGSL Lessons Learned
+## Local Build & Testing
 
-1. **No WGSL push constants** -> Replaced SPIR-V push constants with `@group(0) @binding(6)` 256-byte aligned dynamic-offset uniform buffer slots (`size: 64` in the bind group entry).
-2. **No mixed atomic & non-atomic storage accesses** -> WGSL forbids `atomic<u32>` inside an untyped `array<u32>` buffer; split per-row `had_nonfinite` bits into dedicated `@binding(4) flags_words: array<atomic<u32>>`.
-3. **No `umulExtended`, `isnan`, or `isinf` in core WGSL** -> Implemented 16-bit split `umul_extended_u32` (for bit-exact Philox4x32-10) and `bitcast<u32>` IEEE-754 finite/NaN/Inf predicates.
-4. **Tint compile-time constant NaN rejection & `ds64` FMA contraction guard** -> Dawn/Tint evaluates `bitcast<f32>(0x7FC00000u)` as a compile-time invalid NaN error and lacks GLSL's `NoContraction` qualifier on Dekker–Knuth error-free sums/products. Anchoring both with a runtime-zero UBO word (`ubo.misc.w = 0u`) passes WGSL validation and preserves full `ds64` precision across 4th-order cumulants (`max kurtosis diff = 1.66e-04`).
-5. **1-D `pyjs` buffer views & JupyterLite packaging** -> `pyjs.buffer_to_js_typed_array(..., view=True)` must receive 1-D arrays (`.reshape(-1)`), `xpython.js` / `pyjs_runtime_browser.js` require `RTLD_GLOBAL` (`return"global"`), `rattler-build` `cross-python` fails if `--output-dir` contains `@`, and clean `_output/` rebuilds must clear `.jupyterlite.doit.db*` so `jupyter-lite.json` patches re-apply.
+### Host Native Wheel (Linux / macOS Metal / Windows)
 
----
-
-## Local Build & Verification
-
-### Host C++17 Extension & Unit Tests
+Zero Vulkan/CUDA/Metal SDK headers are required to build — everything compiles with standard C++17 (`+ Obj-C++` Metal framework on macOS):
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install --no-build-isolation -e . pytest
-.venv/bin/pytest -v tests/test_host_cpp.py
+.venv/bin/pip install numpy pytest nanobind scikit-build-core
+# Optional native WGSL runner:
+.venv/bin/pip install "wgpu>=0.19"
+.venv/bin/pip install --no-build-isolation --no-deps -e .
+
+.venv/bin/python -c "import gpulite, pprint; pprint.pprint(gpulite.available_devices())"
+.venv/bin/pytest -v tests/test_host_cpp.py tests/test_all_backends.py
+```
+
+On **macOS (Apple Silicon / Intel)**: build locally with the snippet above (or download the `wheels-macos-15` artifact from `.github/workflows/wheels.yml` via `gh run download`) and run `pytest -v tests/test_all_backends.py` to exercise both `cpu` and hardware `metal` (`sweep_metal`) parity.
+
+### Regenerating AOT Shaders (`gpulite_vk_spv.hpp` / `gpulite_metal_msl.hpp`)
+
+Precompiled SPIR-V 1.1 and MSL 2.3 headers are checked into `src/`. Regenerate them only if modifying `gpulite/shaders/*.wgsl` (`naga` + `spirv-val` + `gpulite-naga-msl`):
+
+```bash
+python3 tools/compile_shaders.py
 ```
 
 ### Emscripten WASM Package + JupyterLite Site
@@ -92,6 +112,5 @@ Requires `micromamba` environment from [build-environment.yml](build-environment
 
 ```bash
 python3 build_lite.py --force
-# Outputs static JupyterLite site into _output/
 python3 -m http.server -d _output 8000
 ```

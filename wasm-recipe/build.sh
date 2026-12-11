@@ -84,8 +84,9 @@ SO_NAME="$(basename "$SO_PATH")"
 DEST_PKG="$TARGET_SP/gpulite"
 mkdir -p "$DEST_PKG/shaders" "$DEST_PKG/data"
 install -m 755 "$SO_PATH" "$DEST_PKG/$SO_NAME"
-install -m 644 "$SRC_ROOT/gpulite/__init__.py" "$DEST_PKG/__init__.py"
-install -m 644 "$SRC_ROOT/gpulite/webgpu_runner.py" "$DEST_PKG/webgpu_runner.py"
+for py in "$SRC_ROOT"/gpulite/*.py; do
+  install -m 644 "$py" "$DEST_PKG/$(basename "$py")"
+done
 install -m 644 "$SRC_ROOT/gpulite/data/connectivity_76.npz" "$DEST_PKG/data/connectivity_76.npz"
 for wgsl in "$SRC_ROOT"/gpulite/shaders/*.wgsl; do
   install -m 644 "$wgsl" "$DEST_PKG/shaders/$(basename "$wgsl")"

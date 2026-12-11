@@ -622,10 +622,12 @@ async def sweep_webgpu(
             ),
         }
 
+    merged["backend"] = "webgpu"
     merged["device_used"] = "webgpu"
     merged["adapter"] = info.get("adapter", {})
     merged["gpu_batch_size"] = int(b_cap)
     merged["timings"] = timings
+    merged["wall_s"] = time.perf_counter() - t_init0
     return merged
 
 

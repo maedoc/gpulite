@@ -2,6 +2,7 @@ _build/
 _output/
 build/
 dist/
+wheelhouse/
 local-channel/
 *.egg-info/
 __pycache__/

@@ -8,7 +8,11 @@
 #include <memory>
 #include <vector>
 
+#include "gpu_common.hpp"
+#include "cuda_hip_runner.hpp"
+#include "metal_runner.hpp"
 #include "mpr_sweep.hpp"
+#include "vk_runner.hpp"
 
 namespace nb = nanobind;
 
@@ -189,6 +193,156 @@ nb::dict py_prepare_gpu_sweep(
   return out;
 }
 
+nb::dict gpu_device_info_to_dict(const gpulite::GpuDeviceInfo &info) {
+  nb::dict d;
+  d["backend"] = info.backend;
+  d["index"] = info.index;
+  d["id"] = info.id;
+  d["name"] = info.name;
+  d["is_hardware_gpu"] = info.is_hardware_gpu;
+  d["supports_fp64"] = info.supports_fp64;
+  d["device_local_bytes"] = info.device_local_bytes;
+  d["max_storage_binding_bytes"] = info.max_storage_binding_bytes;
+  d["max_buffer_bytes"] = info.max_buffer_bytes;
+  d["max_wg_x"] = info.max_wg_x;
+  return d;
+}
+
+nb::dict gpu_timings_to_dict(const gpulite::GpuTimings &tm) {
+  nb::dict d;
+  d["init_compile_s"] = tm.init_compile_s;
+  d["prepare_s"] = tm.prepare_s;
+  d["gpu_exec_map_s"] = tm.gpu_exec_map_s;
+  d["unpack_s"] = tm.unpack_s;
+  return d;
+}
+
+nb::list py_available_native_devices() {
+  nb::list out;
+  auto append_vec = [&](const std::vector<gpulite::GpuDeviceInfo> &devs) {
+    for (const auto &dev : devs) {
+      out.append(gpu_device_info_to_dict(dev));
+    }
+  };
+  try { append_vec(gpulite::enumerate_metal_devices()); } catch (...) {}
+  try { append_vec(gpulite::enumerate_cuda_devices()); } catch (...) {}
+  try { append_vec(gpulite::enumerate_hip_devices()); } catch (...) {}
+  try { append_vec(gpulite::enumerate_vulkan_devices()); } catch (...) {}
+  return out;
+}
+
+template <typename FnRun>
+nb::dict run_native_gpu_backend(
+    FnRun fn_run, uint32_t n_sweep, uint32_t n_steps, uint32_t n_nodes,
+    float dt, uint32_t istep, bool retain_traces, bool compute_features,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indptr,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indices,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &weights,
+    const nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig> &idelays,
+    float cfun_a, float cfun_b,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &coupling_scale,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &params,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &x0,
+    bool noise_active, uint64_t noise_seed, float nsig0, float nsig1,
+    uint64_t row_seed_offset, int device_index) {
+  auto in = make_inputs(n_sweep, n_steps, n_nodes, dt, istep, retain_traces,
+                        compute_features, indptr, indices, weights, idelays,
+                        cfun_a, cfun_b, coupling_scale, params, x0,
+                        noise_active, noise_seed, nsig0, nsig1,
+                        row_seed_offset);
+  gpulite::MprSweepResult res;
+  gpulite::GpuTimings tm;
+  {
+    nb::gil_scoped_release release;
+    res = fn_run(in, device_index, &tm);
+  }
+  nb::dict out = result_to_dict(std::move(res));
+  out["timings"] = gpu_timings_to_dict(tm);
+  out["gpu_batch_size"] = tm.gpu_batch_size;
+  out["device_name"] = tm.device_name;
+  return out;
+}
+
+nb::dict py_run_vulkan_sweep(
+    uint32_t n_sweep, uint32_t n_steps, uint32_t n_nodes, float dt,
+    uint32_t istep, bool retain_traces, bool compute_features,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indptr,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indices,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &weights,
+    const nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig> &idelays,
+    float cfun_a, float cfun_b,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &coupling_scale,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &params,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &x0,
+    bool noise_active, uint64_t noise_seed, float nsig0, float nsig1,
+    uint64_t row_seed_offset, int device_index) {
+  return run_native_gpu_backend(
+      gpulite::run_mpr_sweep_vulkan, n_sweep, n_steps, n_nodes, dt, istep,
+      retain_traces, compute_features, indptr, indices, weights, idelays,
+      cfun_a, cfun_b, coupling_scale, params, x0, noise_active, noise_seed,
+      nsig0, nsig1, row_seed_offset, device_index);
+}
+
+nb::dict py_run_metal_sweep(
+    uint32_t n_sweep, uint32_t n_steps, uint32_t n_nodes, float dt,
+    uint32_t istep, bool retain_traces, bool compute_features,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indptr,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indices,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &weights,
+    const nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig> &idelays,
+    float cfun_a, float cfun_b,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &coupling_scale,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &params,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &x0,
+    bool noise_active, uint64_t noise_seed, float nsig0, float nsig1,
+    uint64_t row_seed_offset, int device_index) {
+  return run_native_gpu_backend(
+      gpulite::run_mpr_sweep_metal, n_sweep, n_steps, n_nodes, dt, istep,
+      retain_traces, compute_features, indptr, indices, weights, idelays,
+      cfun_a, cfun_b, coupling_scale, params, x0, noise_active, noise_seed,
+      nsig0, nsig1, row_seed_offset, device_index);
+}
+
+nb::dict py_run_cuda_sweep(
+    uint32_t n_sweep, uint32_t n_steps, uint32_t n_nodes, float dt,
+    uint32_t istep, bool retain_traces, bool compute_features,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indptr,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indices,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &weights,
+    const nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig> &idelays,
+    float cfun_a, float cfun_b,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &coupling_scale,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &params,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &x0,
+    bool noise_active, uint64_t noise_seed, float nsig0, float nsig1,
+    uint64_t row_seed_offset, int device_index) {
+  return run_native_gpu_backend(
+      gpulite::run_mpr_sweep_cuda, n_sweep, n_steps, n_nodes, dt, istep,
+      retain_traces, compute_features, indptr, indices, weights, idelays,
+      cfun_a, cfun_b, coupling_scale, params, x0, noise_active, noise_seed,
+      nsig0, nsig1, row_seed_offset, device_index);
+}
+
+nb::dict py_run_hip_sweep(
+    uint32_t n_sweep, uint32_t n_steps, uint32_t n_nodes, float dt,
+    uint32_t istep, bool retain_traces, bool compute_features,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indptr,
+    const nb::ndarray<const int32_t, nb::ndim<1>, nb::c_contig> &indices,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &weights,
+    const nb::ndarray<const uint32_t, nb::ndim<1>, nb::c_contig> &idelays,
+    float cfun_a, float cfun_b,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &coupling_scale,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &params,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &x0,
+    bool noise_active, uint64_t noise_seed, float nsig0, float nsig1,
+    uint64_t row_seed_offset, int device_index) {
+  return run_native_gpu_backend(
+      gpulite::run_mpr_sweep_hip, n_sweep, n_steps, n_nodes, dt, istep,
+      retain_traces, compute_features, indptr, indices, weights, idelays,
+      cfun_a, cfun_b, coupling_scale, params, x0, noise_active, noise_seed,
+      nsig0, nsig1, row_seed_offset, device_index);
+}
+
 nb::dict py_unpack_gpu_sweep(
     uint32_t n_sweep, uint32_t n_emit, uint32_t n_nodes, bool retain_traces,
     bool compute_features, uint32_t feat_out_off_words,
@@ -227,7 +381,12 @@ NB_MODULE(_gpulite_cpp, m) {
         nb::arg("retain_traces"), nb::arg("compute_features"),
         nb::arg("max_binding_bytes"), nb::arg("max_buffer_bytes"),
         nb::arg("desired_rows"));
+  m.def("available_native_devices", &py_available_native_devices);
   m.def("run_cpu_sweep", &py_run_cpu_sweep);
+  m.def("run_vulkan_sweep", &py_run_vulkan_sweep);
+  m.def("run_metal_sweep", &py_run_metal_sweep);
+  m.def("run_cuda_sweep", &py_run_cuda_sweep);
+  m.def("run_hip_sweep", &py_run_hip_sweep);
   m.def("prepare_gpu_sweep", &py_prepare_gpu_sweep);
   m.def("unpack_gpu_sweep", &py_unpack_gpu_sweep);
 }
