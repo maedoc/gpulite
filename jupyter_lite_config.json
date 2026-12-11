@@ -1,0 +1,15 @@
+{
+  "LiteBuildConfig": {
+    "extra_ignore_contents": [
+      ".*__pycache__.*",
+      ".*\\.pyc$"
+    ]
+  },
+  "FileContentsManager": {
+    "hide_globs": [
+      "*__pycache__*",
+      "__pycache__",
+      "*.pyc"
+    ]
+  }
+}

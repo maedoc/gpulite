@@ -1,0 +1,10 @@
+c_compiler:
+  - emscripten
+cxx_compiler:
+  - emscripten
+c_compiler_version:
+  - "4.0.9"
+cxx_compiler_version:
+  - "4.0.9"
+zip_keys:
+  - [c_compiler_version, cxx_compiler_version]

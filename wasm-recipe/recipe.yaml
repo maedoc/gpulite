@@ -1,0 +1,46 @@
+context:
+  version: 0.1.0
+  name: gpulite-cpp
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  path: ..
+
+build:
+  number: 0
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - ${{ compiler("cxx") }}
+    - cross-python_${{ target_platform }}
+    - python
+    - cmake
+    - ninja
+    - nanobind
+    - numpy
+  host:
+    - python
+  run:
+    - python
+
+tests:
+  - package_contents:
+      files:
+        - lib/python*/site-packages/gpulite/_gpulite_cpp*.so
+        - lib/python*/site-packages/gpulite/__init__.py
+        - lib/python*/site-packages/gpulite/webgpu_runner.py
+        - lib/python*/site-packages/gpulite/data/connectivity_76.npz
+        - lib/python*/site-packages/gpulite/shaders/common.wgsl
+        - lib/python*/site-packages/gpulite_cpp-*.dist-info/METADATA
+        - lib/python*/site-packages/gpulite_cpp-*.dist-info/INSTALLER
+        - lib/python*/site-packages/gpulite_cpp-*.dist-info/RECORD
+
+about:
+  homepage: https://github.com/maedoc/gpulite
+  license: GPL-3.0-or-later
+  summary: WebAssembly SIMD128 C++ + WebGPU MPR parameter sweep PoC for JupyterLite

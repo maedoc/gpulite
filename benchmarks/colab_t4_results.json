@@ -1,0 +1,275 @@
+{
+  "arch": "wasm32-simd128",
+  "gpu_info": {
+    "available": true,
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "isFallbackAdapter": false
+    },
+    "limits": {
+      "maxStorageBufferBindingSize": 1073741824,
+      "maxBufferSize": 2147483644,
+      "maxComputeWorkgroupsPerDimension": 65535,
+      "maxComputeWorkgroupStorageSize": 16384
+    }
+  },
+  "parity": {
+    "deterministic": {
+      "cpu_s": 0.3652999999999995,
+      "gpu_s": 0.17440000000000033,
+      "max_trace_abs_diff": 3.123283386230469e-05,
+      "max_trace_rel_diff": 1.4153703602863067e-05,
+      "feature_max_abs_diff": {
+        "mean": 2.2362319196389535e-07,
+        "std": 9.991407836917876e-07,
+        "skewness": 7.006723568148132e-05,
+        "kurtosis": 0.0002773378851657071
+      }
+    },
+    "stoch_feat_512": {
+      "cpu_s": 18.0176,
+      "gpu_s": 0.5996999999999986,
+      "speedup": 30.044355511088952,
+      "feature_max_abs_diff": {
+        "mean": 1.090424836203141e-06,
+        "std": 2.6234691751225725e-06,
+        "skewness": 2.963951769174855e-05,
+        "kurtosis": 0.0001656496096176241
+      },
+      "timings": {
+        "init_compile_s": 0.0007999999999981355,
+        "prepare_s": 0.005400000000001626,
+        "gpu_exec_map_s": 0.5914000000000001,
+        "unpack_s": 0.0007000000000019213
+      }
+    }
+  },
+  "scaling": [
+    {
+      "workload": "MPR-Raw",
+      "B": 16,
+      "total_iters": 64000,
+      "cpu_s": 0.07955000000000112,
+      "cpu_iter_s": 804525.4556882351,
+      "gpu_cold_s": 0.09559999999999746,
+      "gpu_s": 0.07339999999999947,
+      "gpu_iter_s": 871934.6049046385,
+      "speedup": 1.0837874659400777,
+      "gpu_timings": {
+        "init_compile_s": 0.0005000000000023874,
+        "prepare_s": 0.000499999999995282,
+        "gpu_exec_map_s": 0.0771000000000015,
+        "unpack_s": 0.0
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 64,
+      "total_iters": 256000,
+      "cpu_s": 0.307500000000001,
+      "cpu_iter_s": 832520.3252032493,
+      "gpu_cold_s": 0.08780000000000143,
+      "gpu_s": 0.08500000000000085,
+      "gpu_iter_s": 3011764.7058823225,
+      "speedup": 3.617647058823505,
+      "gpu_timings": {
+        "init_compile_s": 0.0005000000000023874,
+        "prepare_s": 0.0005999999999986017,
+        "gpu_exec_map_s": 0.08380000000000365,
+        "unpack_s": 0.0
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 256,
+      "total_iters": 1024000,
+      "cpu_s": 1.1842499999999987,
+      "cpu_iter_s": 864682.2883681664,
+      "gpu_cold_s": 0.1897999999999982,
+      "gpu_s": 0.12049999999999983,
+      "gpu_iter_s": 8497925.31120333,
+      "speedup": 9.827800829875521,
+      "gpu_timings": {
+        "init_compile_s": 0.0005999999999986017,
+        "prepare_s": 0.0012000000000043087,
+        "gpu_exec_map_s": 0.11090000000000089,
+        "unpack_s": 0.0
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 512,
+      "total_iters": 2048000,
+      "cpu_s": 3.0722999999999985,
+      "cpu_iter_s": 666601.5688572082,
+      "gpu_cold_s": 0.2487999999999957,
+      "gpu_s": 0.17300000000000182,
+      "gpu_iter_s": 11838150.289017217,
+      "speedup": 17.758959537572057,
+      "gpu_timings": {
+        "init_compile_s": 0.0006999999999948159,
+        "prepare_s": 0.004300000000000637,
+        "gpu_exec_map_s": 0.15079999999999671,
+        "unpack_s": 0.0002000000000066393
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 1024,
+      "total_iters": 4096000,
+      "cpu_s": null,
+      "cpu_iter_s": null,
+      "gpu_cold_s": 0.2547999999999959,
+      "gpu_s": 0.24920000000000186,
+      "gpu_iter_s": 16436597.11075429,
+      "speedup": null,
+      "gpu_timings": {
+        "init_compile_s": 0.0018000000000029104,
+        "prepare_s": 0.006800000000005468,
+        "gpu_exec_map_s": 0.23899999999999721,
+        "unpack_s": 0.00019999999999953388
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 2048,
+      "total_iters": 8192000,
+      "cpu_s": null,
+      "cpu_iter_s": null,
+      "gpu_cold_s": 0.5422000000000011,
+      "gpu_s": 0.4089999999999989,
+      "gpu_iter_s": 20029339.853300788,
+      "speedup": null,
+      "gpu_timings": {
+        "init_compile_s": 0.0007999999999981355,
+        "prepare_s": 0.012399999999999523,
+        "gpu_exec_map_s": 0.39859999999999474,
+        "unpack_s": 0.0
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 16,
+      "total_iters": 64000,
+      "cpu_s": 0.6330999999999989,
+      "cpu_iter_s": 101089.87521718546,
+      "gpu_cold_s": 0.12019999999999698,
+      "gpu_s": 0.11670000000000158,
+      "gpu_iter_s": 548414.7386460936,
+      "speedup": 5.425021422450645,
+      "gpu_timings": {
+        "init_compile_s": 0.0005000000000023874,
+        "prepare_s": 0.0009000000000014552,
+        "gpu_exec_map_s": 0.10540000000000305,
+        "unpack_s": 9.999999999621423e-05
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 64,
+      "total_iters": 256000,
+      "cpu_s": 1.7127000000000017,
+      "cpu_iter_s": 149471.5945582996,
+      "gpu_cold_s": 0.3136999999999972,
+      "gpu_s": 0.13340000000000174,
+      "gpu_iter_s": 1919040.479760095,
+      "speedup": 12.838830584707491,
+      "gpu_timings": {
+        "init_compile_s": 0.001300000000000523,
+        "prepare_s": 0.0007999999999981355,
+        "gpu_exec_map_s": 0.11240000000000094,
+        "unpack_s": 0.00010000000000331966
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 256,
+      "total_iters": 1024000,
+      "cpu_s": 8.153599999999997,
+      "cpu_iter_s": 125588.69701726848,
+      "gpu_cold_s": 0.5246999999999957,
+      "gpu_s": 0.17249999999999943,
+      "gpu_iter_s": 5936231.88405799,
+      "speedup": 47.267246376811734,
+      "gpu_timings": {
+        "init_compile_s": 0.0010000000000047748,
+        "prepare_s": 0.001599999999996271,
+        "gpu_exec_map_s": 0.16370000000000573,
+        "unpack_s": 0.0005000000000023874
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 512,
+      "total_iters": 2048000,
+      "cpu_s": 16.8219,
+      "cpu_iter_s": 121746.05722302475,
+      "gpu_cold_s": 0.6009999999999991,
+      "gpu_s": 0.2097999999999871,
+      "gpu_iter_s": 9761677.788370475,
+      "speedup": 80.18064823642055,
+      "gpu_timings": {
+        "init_compile_s": 0.0005999999999914962,
+        "prepare_s": 0.004099999999993997,
+        "gpu_exec_map_s": 0.20350000000000534,
+        "unpack_s": 0.0006999999999948159
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 1024,
+      "total_iters": 4096000,
+      "cpu_s": null,
+      "cpu_iter_s": null,
+      "gpu_cold_s": 0.3370999999999924,
+      "gpu_s": 0.3417999999999921,
+      "gpu_iter_s": 11983616.149795478,
+      "speedup": null,
+      "gpu_timings": {
+        "init_compile_s": 0.00039999999999906777,
+        "prepare_s": 0.007100000000008322,
+        "gpu_exec_map_s": 0.331799999999987,
+        "unpack_s": 0.0016999999999995907
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 2048,
+      "total_iters": 8192000,
+      "cpu_s": null,
+      "cpu_iter_s": null,
+      "gpu_cold_s": 0.6107999999999976,
+      "gpu_s": 0.5857000000000028,
+      "gpu_iter_s": 13986682.602014616,
+      "speedup": null,
+      "gpu_timings": {
+        "init_compile_s": 0.0005999999999914962,
+        "prepare_s": 0.013099999999994338,
+        "gpu_exec_map_s": 0.5686000000000035,
+        "unpack_s": 0.002600000000001046
+      }
+    }
+  ],
+  "browser_gpu_probe": {
+    "ok": true,
+    "info": {},
+    "isFallback": null,
+    "limits": {
+      "maxStorageBufferBindingSize": 2147483644,
+      "maxBufferSize": 4294967292
+    }
+  },
+  "console_errors": [
+    "[error] Failed to load resource: the server responded with a status of 404 (File not found)",
+    "[warning] Unsatisfied version 4.7.5 from CORE_FEDERATION of shared singleton module @jupyterlab/apputils (required ^4.7.6)",
+    "[warning] Unsatisfied version 6.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/coreutils (required ^6.6.6)",
+    "[warning] Unsatisfied version 7.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/services (required ^7.6.6)",
+    "[warning] Unsatisfied version 4.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/settingregistry (required ^4.6.6)",
+    "[warning] Disabling terminals plugin because they are not available on the server",
+    "[warning] Trying to send message on removed socket for kernel a489aaea-8336-4c30-8013-feaaf619d845",
+    "[warning] Trying to send message on removed socket for kernel a489aaea-8336-4c30-8013-feaaf619d845"
+  ]
+}

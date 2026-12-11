@@ -1,0 +1,12 @@
+name: gpulite-build
+channels:
+  - conda-forge
+dependencies:
+  - python
+  - pip
+  - pyyaml
+  - jupyter_server
+  - jupyterlite-core >=0.6
+  - jupyterlab >=4.6,<4.7
+  - jupyterlite-xeus >=4
+  - rattler-build >=0.67,<0.68

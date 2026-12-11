@@ -1,0 +1,14 @@
+[build-system]
+requires = ["scikit-build-core>=0.9", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "gpulite"
+version = "0.1.0"
+description = "WebGPU vs WASM-SIMD Montbrio-Pazo-Roxin parameter sweeps in JupyterLite"
+requires-python = ">=3.11"
+dependencies = ["numpy"]
+
+[tool.scikit-build]
+cmake.version = ">=3.19"
+wheel.packages = ["gpulite"]
