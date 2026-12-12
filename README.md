@@ -110,7 +110,7 @@ rasteriser**) as the Vulkan/wgpu device. Treat the lavapipe rows as correctness 
   the objective at four probe points differs by at most 3.5e-4.
 * Training parity: 3 Adam iterations agree with numpy to `rtol 2e-3` (losses) / `atol 5e-3` (weights); after 200 iterations float32 drift is
   visible (max |dparams| 0.074, held-out accuracy differs by 1.8 points), as expected for different summation orders.
-* **Not yet run on real hardware**: CUDA/HIP training kernels, Metal training kernels (the extension compiles on `macos-15`; the tape parity tests are only now wired into CI, see below), browser WebGPU runs of both
+* **Not yet run on real hardware**: CUDA/HIP/browser-WebGPU paths of the training tape. (Metal: the tape parity tests `test_tape_matches_numpy_cpu[1-metal]` and `[2-metal]` pass on the `macos-15` CI runner, i.e. both training stages match the numpy reference to the test tolerance), browser WebGPU runs of both
   notebooks, and any T4/L4/A100 timings for these two use cases. The sweep benchmarks above were measured on a Tesla T4.
 
 ### Lines of code (hand-written only; generated SPIR-V/MSL headers, JSON, notebooks and docs excluded)
