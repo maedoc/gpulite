@@ -19,6 +19,7 @@ SHADER_FILES = (
     "5_feat_online_finalize.wgsl",
 )
 SHADER_DIR = Path(__file__).resolve().parent / "shaders"
+DL_SHADER_DIR = Path(__file__).resolve().parent / "shaders_dl"
 _RUNNER_CACHE: dict[int, "_WgpuDeviceRunner"] = {}
 
 
@@ -316,6 +317,7 @@ class _WgpuDeviceRunner:
             )
             self.pipelines.append(pipe)
 
+        self.dl_pipelines = None
         self.buf_usage_rw = BU.STORAGE | BU.COPY_SRC | BU.COPY_DST
         self.buf_static = None
         self.buf_sim = None
@@ -379,36 +381,40 @@ class _WgpuDeviceRunner:
         self._bg_key = key
         return self._bg
 
-    def run_batch(self, spec: Any, row_seed_offset: int) -> tuple[dict[str, Any], dict[str, float]]:
-        BU = self.wgpu.BufferUsage
-        t_p0 = time.perf_counter()
-        plan = _gpulite_cpp.prepare_gpu_sweep(
-            int(spec.n_sweep),
-            int(spec.n_steps),
-            int(spec.n_nodes),
-            float(spec.dt),
-            int(spec.istep),
-            bool(spec.retain_traces),
-            bool(spec.compute_features),
-            np.ascontiguousarray(spec.indptr, dtype=np.int32).reshape(-1),
-            np.ascontiguousarray(spec.indices, dtype=np.int32).reshape(-1),
-            np.ascontiguousarray(spec.weights, dtype=np.float32).reshape(-1),
-            np.ascontiguousarray(spec.idelays, dtype=np.uint32).reshape(-1),
-            float(spec.cfun_a),
-            float(spec.cfun_b),
-            np.ascontiguousarray(spec.coupling_scale, dtype=np.float32).reshape(-1),
-            np.ascontiguousarray(spec.params, dtype=np.float32).reshape(-1),
-            np.ascontiguousarray(spec.x0, dtype=np.float32).reshape(-1),
-            bool(spec.noise_active),
-            int(spec.noise_seed),
-            float(spec.nsig0),
-            float(spec.nsig1),
-            int(row_seed_offset),
-            int(self.max_wg_x),
-        )
-        t_p1 = time.perf_counter()
+    def ensure_dl(self):
+        if self.dl_pipelines is not None:
+            return
+        common = (DL_SHADER_DIR / "dl_common.wgsl").read_text(encoding="utf-8")
+        pipes = []
+        for fname in sorted(p.name for p in DL_SHADER_DIR.glob("[0-9][0-9]_*.wgsl")):
+            sm = self.device.create_shader_module(code=common + "\n" + (DL_SHADER_DIR / fname).read_text(encoding="utf-8"))
+            pipes.append(self.device.create_compute_pipeline(
+                layout=self.pl, compute={"module": sm, "entry_point": "main"}))
+        self.dl_pipelines = pipes
 
-        t_g0 = time.perf_counter()
+    def run_tape(self, tape_args):
+        """Execute a generic training tape (see gpulite.dl). tape_args from dl.backends.tape_arrays."""
+        t0 = time.perf_counter()
+        self.ensure_dl()
+        t1 = time.perf_counter()
+        static, sim_init, meta, pc, sim_total, mf_total, out_total = tape_args
+        chunks = []
+        for s0 in range(0, meta.shape[0], 4096):
+            m = meta[s0:s0 + 4096].copy()
+            m[:, 2] = np.arange(m.shape[0], dtype=np.uint32) * 256
+            chunks.append({"n_cmds": m.shape[0], "cmd_meta": m, "pc_words": np.ascontiguousarray(pc[s0:s0 + 4096])})
+        plan = {"chunks": chunks, "static_words": np.ascontiguousarray(static).view(np.uint32),
+                "sim_init_words": np.ascontiguousarray(sim_init).view(np.uint32),
+                "ubo_words": np.zeros(32, np.uint32), "sim_total_words": sim_total,
+                "mf_total_words": mf_total, "out_total_words": out_total, "flags_total_words": 0}
+        out_words, _ = self._exec(plan, self.dl_pipelines, 12)
+        t2 = time.perf_counter()
+        return {"out": out_words.view(np.float32).copy(), "device_name": self.device_name,
+                "timings": {"init_compile_s": t1 - t0, "gpu_exec_map_s": t2 - t1}}
+
+    def _exec(self, plan, pipes, npipes):
+        """Run a prepared command plan; returns (out_words, flags_words)."""
+        BU = self.wgpu.BufferUsage
         chunks = plan["chunks"]
         max_pc_b = max((int(ch["pc_words"].nbytes) for ch in chunks), default=256)
 
@@ -468,10 +474,10 @@ class _WgpuDeviceRunner:
                 pid = int(meta[k, 0])
                 wg_x = int(meta[k, 1])
                 pc_off = int(meta[k, 2])
-                if wg_x <= 0 or pid >= 6:
+                if wg_x <= 0 or pid >= npipes:
                     continue
                 if pid != last_pid:
-                    cpass.set_pipeline(self.pipelines[pid])
+                    cpass.set_pipeline(pipes[pid])
                     last_pid = pid
                 cpass.set_bind_group(0, bg, [pc_off])
                 cpass.dispatch_workgroups(min(wg_x, self.max_wg_x), 1, 1)
@@ -497,6 +503,39 @@ class _WgpuDeviceRunner:
             self.read_flags.unmap()
         else:
             flags_words = np.empty(0, dtype=np.uint32)
+        return out_words, flags_words
+
+    def run_batch(self, spec: Any, row_seed_offset: int) -> tuple[dict[str, Any], dict[str, float]]:
+        BU = self.wgpu.BufferUsage
+        t_p0 = time.perf_counter()
+        plan = _gpulite_cpp.prepare_gpu_sweep(
+            int(spec.n_sweep),
+            int(spec.n_steps),
+            int(spec.n_nodes),
+            float(spec.dt),
+            int(spec.istep),
+            bool(spec.retain_traces),
+            bool(spec.compute_features),
+            np.ascontiguousarray(spec.indptr, dtype=np.int32).reshape(-1),
+            np.ascontiguousarray(spec.indices, dtype=np.int32).reshape(-1),
+            np.ascontiguousarray(spec.weights, dtype=np.float32).reshape(-1),
+            np.ascontiguousarray(spec.idelays, dtype=np.uint32).reshape(-1),
+            float(spec.cfun_a),
+            float(spec.cfun_b),
+            np.ascontiguousarray(spec.coupling_scale, dtype=np.float32).reshape(-1),
+            np.ascontiguousarray(spec.params, dtype=np.float32).reshape(-1),
+            np.ascontiguousarray(spec.x0, dtype=np.float32).reshape(-1),
+            bool(spec.noise_active),
+            int(spec.noise_seed),
+            float(spec.nsig0),
+            float(spec.nsig1),
+            int(row_seed_offset),
+            int(self.max_wg_x),
+        )
+        t_p1 = time.perf_counter()
+
+        t_g0 = time.perf_counter()
+        out_words, flags_words = self._exec(plan, self.pipelines, 6)
         t_g1 = time.perf_counter()
 
         t_u0 = time.perf_counter()
@@ -606,3 +645,11 @@ def sweep_wgpu_native(spec: Any, *, device_index: int = -1) -> dict[str, Any]:
     merged["timings"] = timings
     merged["wall_s"] = time.perf_counter() - t_all0
     return merged
+
+
+def run_tape_wgpu(tape_args, device_index: int = -1) -> dict[str, Any]:
+    """Run a generic training tape on native wgpu (WGSL kernels, Vulkan/Metal/DX12 backend)."""
+    runner, init_s = _get_runner(device_index)
+    res = runner.run_tape(tape_args)
+    res["timings"]["init_compile_s"] += init_s
+    return res

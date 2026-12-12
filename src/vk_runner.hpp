@@ -30,11 +30,16 @@ inline MprSweepResult run_mpr_sweep_vulkan(
   throw std::runtime_error("Native Vulkan backend is unavailable under Emscripten WASM");
 }
 
+inline GpuTapeOut run_tape_vulkan(const GpuTapeIn &, int = -1, GpuTimings * = nullptr) {
+  throw std::runtime_error("Native Vulkan backend is unavailable under Emscripten WASM");
+}
+
 }  // namespace gpulite
 
 #else  // !__EMSCRIPTEN__
 
 #include "gpulite_vk_spv.hpp"
+#include "gpulite_vk_spv_dl.hpp"
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -690,6 +695,10 @@ class VkDeviceRunner {
   VkDescriptorSetLayout dsl = kNullHandle;
   VkPipelineLayout pipe_layout = kNullHandle;
   VkPipeline pipelines[6]{};
+  VkPipeline dl_pipelines[12]{};
+  bool dl_ready = false;
+  const VkPipeline *cur_pipes = nullptr;
+  uint32_t cur_n = 6u;
   VkDescriptorPool desc_pool = kNullHandle;
   VkDescriptorSet desc_set = kNullHandle;
   VkCommandPool cmd_pool = kNullHandle;
@@ -916,8 +925,39 @@ class VkDeviceRunner {
     vk_check(fn_reset_cb(cmd_buf, 0u), "vkResetCommandBuffer");
   }
 
-  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings) {
+  VkPipeline make_pipe(const uint32_t *code, size_t words) {
+    VkShaderModuleCreateInfo smci{};
+    smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    smci.codeSize = words * sizeof(uint32_t);
+    smci.pCode = code;
+    VkShaderModule sm = kNullHandle;
+    vk_check(fn_create_sm(dev, &smci, nullptr, &sm), "vkCreateShaderModule");
+    VkComputePipelineCreateInfo cpci{};
+    cpci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+    cpci.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    cpci.stage.module = sm;
+    cpci.stage.pName = "main";
+    cpci.layout = pipe_layout;
+    cpci.basePipelineIndex = -1;
+    VkPipeline out{};
+    const VkResult pr = fn_create_cp(dev, kNullHandle, 1u, &cpci, nullptr, &out);
+    fn_destroy_sm(dev, sm, nullptr);
+    vk_check(pr, "vkCreateComputePipelines");
+    return out;
+  }
+
+  void ensure_dl() {
+    if (dl_ready) return;
+    for (size_t i = 0u; i < 12u; ++i) dl_pipelines[i] = make_pipe(kVkDlSpv[i], kVkDlSpvWords[i]);
+    dl_ready = true;
+  }
+
+  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings,
+                          std::vector<uint32_t> *raw_out = nullptr) {
     const auto t_g0 = std::chrono::steady_clock::now();
+    const VkPipeline *pp = cur_pipes ? cur_pipes : pipelines;
+    const uint32_t pn = cur_pipes ? cur_n : 6u;
 
     size_t max_pc_words = 64u;
     for (const auto &ch : plan.chunks) {
@@ -997,12 +1037,12 @@ class VkDeviceRunner {
         const uint32_t pid = ch.cmd_meta[k * 3u + 0u];
         const uint32_t wg_x = ch.cmd_meta[k * 3u + 1u];
         const uint32_t pc_off = ch.cmd_meta[k * 3u + 2u];
-        if (wg_x == 0u || pid >= 6u) continue;
+        if (wg_x == 0u || pid >= pn) continue;
         if (k > 0u) {
           compute_barrier();
         }
         if (pid != last_pid) {
-          fn_cmd_bind_pipe(cmd_buf, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines[pid]);
+          fn_cmd_bind_pipe(cmd_buf, VK_PIPELINE_BIND_POINT_COMPUTE, pp[pid]);
           last_pid = pid;
         }
         fn_cmd_bind_ds(cmd_buf, VK_PIPELINE_BIND_POINT_COMPUTE, pipe_layout,
@@ -1059,6 +1099,10 @@ class VkDeviceRunner {
       timings->gpu_exec_map_s += std::chrono::duration<double>(t_g1 - t_g0).count();
     }
 
+    if (raw_out != nullptr) {
+      raw_out->assign(out_ptr, out_ptr + plan.out_total_words);
+      return MprSweepResult{};
+    }
     const auto t_u0 = std::chrono::steady_clock::now();
     MprSweepResult res = unpack_mpr_sweep_gpu(
         plan.n_sweep, plan.n_emit, plan.n_nodes, plan.has_traces,
@@ -1446,6 +1490,35 @@ class VkRunnerCache {
 
 inline std::vector<GpuDeviceInfo> enumerate_vulkan_devices() {
   return vk::VkRunnerCache::instance().enumerate();
+}
+
+inline GpuTapeOut run_tape_vulkan(const GpuTapeIn &in, int device_index = -1,
+                                  GpuTimings *timings = nullptr) {
+  if (timings != nullptr) *timings = GpuTimings{};
+  double init_s = 0.0;
+  auto runner = vk::VkRunnerCache::instance().get_or_create(device_index, &init_s);
+  std::lock_guard<std::mutex> lk(runner->mtx);
+  const auto t0 = std::chrono::steady_clock::now();
+  runner->ensure_dl();
+  const auto t1 = std::chrono::steady_clock::now();
+  if (timings != nullptr) {
+    timings->init_compile_s = init_s + std::chrono::duration<double>(t1 - t0).count();
+    timings->device_name = runner->device_name;
+  }
+  GpuPreparedPlan plan = make_tape_plan(in, runner->max_wg_x);
+  runner->cur_pipes = runner->dl_pipelines;
+  runner->cur_n = 12u;
+  GpuTapeOut out;
+  try {
+    runner->run_plan(plan, timings, &out.out_words);
+  } catch (...) {
+    runner->cur_pipes = nullptr;
+    runner->cur_n = 6u;
+    throw;
+  }
+  runner->cur_pipes = nullptr;
+  runner->cur_n = 6u;
+  return out;
 }
 
 inline MprSweepResult run_mpr_sweep_vulkan(

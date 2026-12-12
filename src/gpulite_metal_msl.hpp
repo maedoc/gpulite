@@ -1,6 +1,5 @@
 #pragma once
-// Auto-generated from gpulite/shaders/*.wgsl by tools/compile_shaders.py.
-// Do not edit by hand.
+// Auto-generated from shaders/*.wgsl by tools/compile_shaders.py. Do not edit.
 
 namespace gpulite {
 
@@ -2554,6 +2553,6 @@ struct main_Input {
 )GPULITE_MSL";
 
 inline constexpr const char *kMetalShaderMsl[6] = {kMetalShaderMsl_0, kMetalShaderMsl_1, kMetalShaderMsl_2, kMetalShaderMsl_3, kMetalShaderMsl_4, kMetalShaderMsl_5};
-inline constexpr const char *kMetalEntryNames[6] = {"main_", "main_", "main_", "main_", "main_", "main_"};
+inline constexpr const char *kMetalShaderMslEntries[6] = {"main_", "main_", "main_", "main_", "main_", "main_"};
 
 }  // namespace gpulite

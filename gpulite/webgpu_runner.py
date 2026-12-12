@@ -33,6 +33,8 @@ if (!globalThis.__gpuliteWebGPURunner) {
       this.bgl = null;
       this.pipelineLayout = null;
       this.pipelines = [];
+      this.dlPipelines = [];
+      this.activePipes = null;
       this.bindGroup = null;
       this.staticBuf = null;
       this.simBuf = null;
@@ -160,6 +162,7 @@ if (!globalThis.__gpuliteWebGPURunner) {
         this.pipelines.push(pipe);
       }
 
+      this.activePipes = this.pipelines;
       this.uboBuf = device.createBuffer({
         label: "gpulite_ubo",
         size: 128,
@@ -167,6 +170,33 @@ if (!globalThis.__gpuliteWebGPURunner) {
       });
       this.ready = true;
       return this.info();
+    }
+
+    async ensureDl(sources) {
+      if (this.dlPipelines.length > 0) return;
+      const device = this.device;
+      for (let i = 0; i < sources.length; i++) {
+        device.pushErrorScope("validation");
+        const mod = device.createShaderModule({ label: "gpulite_dl_" + i, code: String(sources[i]) });
+        const compInfo = await mod.getCompilationInfo();
+        const errs = (compInfo.messages || []).filter((m) => m.type === "error");
+        if (errs.length > 0) {
+          await device.popErrorScope();
+          throw new Error("WGSL compile error in dl shader " + i + ": " +
+            errs.map((m) => "L" + m.lineNum + ":" + m.linePos + " " + m.message).join("; "));
+        }
+        const pipe = await device.createComputePipelineAsync({
+          label: "gpulite_dl_pipe_" + i, layout: this.pipelineLayout,
+          compute: { module: mod, entryPoint: "main" },
+        });
+        const valErr = await device.popErrorScope();
+        if (valErr) throw new Error("Pipeline validation error in dl shader " + i + ": " + valErr.message);
+        this.dlPipelines.push(pipe);
+      }
+    }
+
+    setProgram(name) {
+      this.activePipes = name === "dl" ? this.dlPipelines : this.pipelines;
     }
 
     info() {
@@ -339,7 +369,7 @@ if (!globalThis.__gpuliteWebGPURunner) {
         const pcOff = meta[i * 3 + 2];
         if (wgX === 0) continue;
         if (pid !== lastPipe) {
-          pass.setPipeline(this.pipelines[pid]);
+          pass.setPipeline((this.activePipes || this.pipelines)[pid]);
           lastPipe = pid;
         }
         pass.setBindGroup(0, this.bindGroup, [pcOff]);
@@ -395,6 +425,15 @@ def _load_shader_sources() -> list[str]:
         body = (_SHADER_DIR / fname).read_text(encoding="utf-8")
         sources.append(f"{common}\n{body}")
     return sources
+
+
+_DL_SHADER_DIR = Path(__file__).resolve().parent / "shaders_dl"
+
+
+def _load_dl_sources() -> list[str]:
+    common = (_DL_SHADER_DIR / "dl_common.wgsl").read_text(encoding="utf-8")
+    names = sorted(p.name for p in _DL_SHADER_DIR.glob("[0-9][0-9]_*.wgsl"))
+    return [f"{common}\n" + (_DL_SHADER_DIR / n).read_text(encoding="utf-8") for n in names]
 
 
 def _get_js_runner():
@@ -645,3 +684,43 @@ async def sweep(spec: Any, *, device: str = "auto") -> dict[str, Any]:
             return await sweep_webgpu(spec)
         return sweep_cpu(spec)
     raise ValueError(f"Unknown sweep device {device!r}; expected 'auto', 'webgpu', or 'cpu'")
+
+
+async def run_tape_webgpu(tape_args, *, sync_per_chunk: bool = False) -> dict[str, Any]:
+    """Run a generic training tape (gpulite.dl) on browser WebGPU via pyjs."""
+    runner, pyjs = await _ensure_runner_ready()
+    t0 = time.perf_counter()
+    await runner.ensureDl(pyjs.to_js(_load_dl_sources()))
+    t1 = time.perf_counter()
+    static, sim_init, meta, pc, sim_total, mf_total, out_total = tape_args
+    n = meta.shape[0]
+    flags_total = 1
+    runner.setProgram("dl")
+    try:
+        runner.uploadInputs(
+            pyjs.buffer_to_js_typed_array(np.ascontiguousarray(static).reshape(-1), view=True),
+            pyjs.buffer_to_js_typed_array(np.ascontiguousarray(sim_init).reshape(-1), view=True),
+            pyjs.buffer_to_js_typed_array(np.zeros(32, np.uint32), view=True),
+            int(sim_total), int(mf_total), int(out_total), flags_total, 4096 * 64,
+        )
+        starts = list(range(0, n, 4096))
+        for idx, s0 in enumerate(starts):
+            m = np.ascontiguousarray(meta[s0:s0 + 4096]).copy()
+            m[:, 2] = np.arange(m.shape[0], dtype=np.uint32) * 256
+            runner.uploadChunk(
+                pyjs.buffer_to_js_typed_array(m.reshape(-1), view=True),
+                pyjs.buffer_to_js_typed_array(np.ascontiguousarray(pc[s0:s0 + 4096]).reshape(-1), view=True),
+            )
+            await runner.dispatchChunk(idx == len(starts) - 1, int(out_total), flags_total, sync_per_chunk)
+        out_words = np.empty(int(out_total), dtype=np.uint32)
+        flags_words = np.empty(flags_total, dtype=np.uint32)
+        runner.readMappedAndUnmap(
+            pyjs.buffer_to_js_typed_array(out_words, view=True),
+            pyjs.buffer_to_js_typed_array(flags_words, view=True),
+            int(out_total), flags_total,
+        )
+    finally:
+        runner.setProgram("sweep")
+    t2 = time.perf_counter()
+    return {"out": out_words.view(np.float32).copy(), "device_name": "webgpu",
+            "timings": {"init_compile_s": t1 - t0, "gpu_exec_map_s": t2 - t1}}

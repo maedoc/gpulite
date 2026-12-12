@@ -144,7 +144,8 @@ def stage_contents() -> Path:
     if contents.exists():
         shutil.rmtree(contents)
     contents.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "notebooks" / "mpr_cpu_vs_webgpu.ipynb", contents / "mpr_cpu_vs_webgpu.ipynb")
+    for nb_file in sorted((ROOT / "notebooks").glob("*.ipynb")):
+        shutil.copy2(nb_file, contents / nb_file.name)
     shutil.copy2(ROOT / "README.md", contents / "README.md")
     return contents
 

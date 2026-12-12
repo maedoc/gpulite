@@ -343,6 +343,51 @@ nb::dict py_run_hip_sweep(
       nsig0, nsig1, row_seed_offset, device_index);
 }
 
+template <typename FnRun>
+nb::dict run_tape_backend(
+    FnRun fn_run, const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &static_f,
+    const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &sim_init_f,
+    const nb::ndarray<const uint32_t, nb::ndim<2>, nb::c_contig> &cmd_meta,
+    const nb::ndarray<const uint32_t, nb::ndim<2>, nb::c_contig> &pc_words,
+    uint32_t sim_total, uint32_t mf_total, uint32_t out_total, int device_index) {
+  gpulite::GpuTapeIn in;
+  in.static_words.resize(static_f.shape(0));
+  if (!in.static_words.empty()) std::memcpy(in.static_words.data(), static_f.data(), static_f.shape(0) * 4u);
+  in.sim_init_words.resize(sim_init_f.shape(0));
+  if (!in.sim_init_words.empty()) std::memcpy(in.sim_init_words.data(), sim_init_f.data(), sim_init_f.shape(0) * 4u);
+  in.cmd_meta.assign(cmd_meta.data(), cmd_meta.data() + cmd_meta.shape(0) * 3u);
+  in.pc_words.assign(pc_words.data(), pc_words.data() + pc_words.shape(0) * 64u);
+  in.sim_total_words = sim_total;
+  in.mf_total_words = mf_total;
+  in.out_total_words = out_total;
+  gpulite::GpuTapeOut out;
+  gpulite::GpuTimings tm;
+  {
+    nb::gil_scoped_release release;
+    out = fn_run(in, device_index, &tm);
+  }
+  nb::dict d;
+  std::vector<float> o(out.out_words.size());
+  if (!o.empty()) std::memcpy(o.data(), out.out_words.data(), o.size() * 4u);
+  d["out"] = vec_to_ndarray<float>(std::move(o), {out.out_words.size()});
+  d["timings"] = gpu_timings_to_dict(tm);
+  d["device_name"] = tm.device_name;
+  return d;
+}
+
+#define GPULITE_TAPE_BINDING(NAME, FN)                                                         \
+  nb::dict NAME(const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &s,                  \
+                const nb::ndarray<const float, nb::ndim<1>, nb::c_contig> &i,                  \
+                const nb::ndarray<const uint32_t, nb::ndim<2>, nb::c_contig> &m,               \
+                const nb::ndarray<const uint32_t, nb::ndim<2>, nb::c_contig> &p,               \
+                uint32_t st, uint32_t mt, uint32_t ot, int dev) {                              \
+    return run_tape_backend(FN, s, i, m, p, st, mt, ot, dev);                                  \
+  }
+GPULITE_TAPE_BINDING(py_run_tape_vulkan, gpulite::run_tape_vulkan)
+GPULITE_TAPE_BINDING(py_run_tape_metal, gpulite::run_tape_metal)
+GPULITE_TAPE_BINDING(py_run_tape_cuda, gpulite::run_tape_cuda)
+GPULITE_TAPE_BINDING(py_run_tape_hip, gpulite::run_tape_hip)
+
 nb::dict py_unpack_gpu_sweep(
     uint32_t n_sweep, uint32_t n_emit, uint32_t n_nodes, bool retain_traces,
     bool compute_features, uint32_t feat_out_off_words,
@@ -387,6 +432,10 @@ NB_MODULE(_gpulite_cpp, m) {
   m.def("run_metal_sweep", &py_run_metal_sweep);
   m.def("run_cuda_sweep", &py_run_cuda_sweep);
   m.def("run_hip_sweep", &py_run_hip_sweep);
+  m.def("run_tape_vulkan", &py_run_tape_vulkan);
+  m.def("run_tape_metal", &py_run_tape_metal);
+  m.def("run_tape_cuda", &py_run_tape_cuda);
+  m.def("run_tape_hip", &py_run_tape_hip);
   m.def("prepare_gpu_sweep", &py_prepare_gpu_sweep);
   m.def("unpack_gpu_sweep", &py_unpack_gpu_sweep);
 }

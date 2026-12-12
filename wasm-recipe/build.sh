@@ -82,12 +82,18 @@ fi
 
 SO_NAME="$(basename "$SO_PATH")"
 DEST_PKG="$TARGET_SP/gpulite"
-mkdir -p "$DEST_PKG/shaders" "$DEST_PKG/data"
+mkdir -p "$DEST_PKG/shaders" "$DEST_PKG/shaders_dl" "$DEST_PKG/dl" "$DEST_PKG/data"
 install -m 755 "$SO_PATH" "$DEST_PKG/$SO_NAME"
 for py in "$SRC_ROOT"/gpulite/*.py; do
   install -m 644 "$py" "$DEST_PKG/$(basename "$py")"
 done
 install -m 644 "$SRC_ROOT/gpulite/data/connectivity_76.npz" "$DEST_PKG/data/connectivity_76.npz"
+for wgsl in "$SRC_ROOT"/gpulite/shaders_dl/*.wgsl; do
+  install -m 644 "$wgsl" "$DEST_PKG/shaders_dl/$(basename "$wgsl")"
+done
+for py in "$SRC_ROOT"/gpulite/dl/*.py; do
+  install -m 644 "$py" "$DEST_PKG/dl/$(basename "$py")"
+done
 for wgsl in "$SRC_ROOT"/gpulite/shaders/*.wgsl; do
   install -m 644 "$wgsl" "$DEST_PKG/shaders/$(basename "$wgsl")"
 done

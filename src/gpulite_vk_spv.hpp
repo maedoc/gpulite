@@ -1,6 +1,5 @@
 #pragma once
-// Auto-generated from gpulite/shaders/*.wgsl by tools/compile_shaders.py.
-// Do not edit by hand.
+// Auto-generated from shaders/*.wgsl by tools/compile_shaders.py. Do not edit.
 
 #include <cstddef>
 #include <cstdint>

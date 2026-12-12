@@ -79,6 +79,66 @@ Measured end-to-end inside JupyterLite (`xeus-python` `wasm32-simd128`) running 
 
 ---
 
+## Use cases: gradient/optimizer fits and training on the same backends
+
+Two workloads were added on top of the sweep kernels. Both run through the same runners (same 7-binding layout,
+same command-tape replay) and have notebooks in the JupyterLite site:
+[fit_mpr_fc_fcd.ipynb](notebooks/fit_mpr_fc_fcd.ipynb) and [mhsa_vsearch_two_stage.ipynb](notebooks/mhsa_vsearch_two_stage.ipynb).
+
+1. **MPR FC/FCD fit** ([gpulite/fit.py](gpulite/fit.py)). Fits `(G, eta)` of the 76-region MPR model to FC / FCD statistics. Every optimizer
+   iteration is one sweep batch (rows = candidates): a cross-entropy-method ES and multi-start central-difference Adam (common random numbers
+   via bit 63 of `noise_seed`). FC/FCD statistics run on the host (numpy) for every backend. *Target = twin experiment with frozen noise*:
+   FC statistics of this model near its bistable ridge are very noise-sensitive, so an independent noise realisation is not identifiable
+   with the short runs used here. The loss landscape is rugged; ES gets near but not exactly to the truth `(5.0, -4.6)` in the short budgets below.
+2. **Reduced two-stage CT-MHSA visual search** ([gpulite/dl/](gpulite/dl/)). Stage 1 = teacher-forced scanpaths, stage 2 = soft-fixation policy, fast-weight
+   (delta-rule) multi-head memory, BPTT, AdamW. The forward pass is written once; **reverse-mode gradients are generated at tape-build time**
+   (VJP rules emit the same 12-kernel op ABI) and verified against float64 finite differences. It is *reduced* relative to tvb-root PR #820: no CNN fovea,
+   variational connectome, RL, hazard-RT or BOLD terms.
+
+### Results measured so far (no GPU hardware numbers yet)
+
+Measured locally ([benchmarks/usecases_local_lavapipe.json](benchmarks/usecases_local_lavapipe.json)): x86_64 AVX2 host, Mesa lavapipe (a **CPU software
+rasteriser**) as the Vulkan/wgpu device. Treat the lavapipe rows as correctness evidence only; they say nothing about GPU speed.
+
+| Backend | vsearch training (200 + 200 iters, B=64) | vsearch held-out acc | FC/FCD sims/s (ES) | ES best loss / theta | FD-Adam best loss |
+|---|---:|---:|---:|---|---:|
+| `cpu` (C++ SIMD sweeps / numpy BLAS tape) | 126.6 it/s | 0.418 | 57.1 | 0.090 / (4.63, -4.56) | 0.140 |
+| `vulkan` (lavapipe) | 8.3 it/s | 0.436 | 12.6 | 0.090 / (4.63, -4.56) | 0.140 |
+| `wgpu` (lavapipe) | 8.0 it/s | 0.436 | 11.9 | 0.090 / (4.63, -4.56) | 0.140 |
+
+* Accuracy chance = 0.059, "always absent" = 0.25. The fit trajectories are bit-identical across the three backends (same best theta and loss);
+  the objective at four probe points differs by at most 3.5e-4.
+* Training parity: 3 Adam iterations agree with numpy to `rtol 2e-3` (losses) / `atol 5e-3` (weights); after 200 iterations float32 drift is
+  visible (max |dparams| 0.074, held-out accuracy differs by 1.8 points), as expected for different summation orders.
+* **Not yet run on real hardware**: CUDA/HIP training kernels, Metal training kernels (compile checked on `macos-15` CI), browser WebGPU runs of both
+  notebooks, and any T4/L4/A100 timings for these two use cases. The sweep benchmarks above were measured on a Tesla T4.
+
+### Lines of code (hand-written only; generated SPIR-V/MSL headers, JSON, notebooks and docs excluded)
+
+Produced by [tools/loc_report.py](tools/loc_report.py) ([benchmarks/loc_report.json](benchmarks/loc_report.json)):
+
+| Group | Lines |
+|---|---:|
+| **Shared runtime** | **5,062** (51.4%) |
+| sweep core (planner/unpack, bindings, API, fit) | 2,134 |
+| training core (op ABI, tape + autodiff, model, dispatch) | 775 |
+| kernels written once and reused (WGSL sweep + training for 4 backends, CUDA/HIP sweep + training, loader glue) | 2,153 |
+| **Per-backend runtime** | **4,782** (48.6%) |
+| cpu (C++ sweep reference 279 + numpy tape interpreter) | 483 |
+| browser WebGPU (pyjs + JS) | 726 |
+| native wgpu | 655 |
+| Vulkan (incl. 486 lines inline Vulkan ABI) | 1,549 |
+| Metal | 501 |
+| CUDA | 474 |
+| HIP | 394 |
+| **Shared tests** (host, all-backend parity, tape autodiff, tape cross-backend) | 437 |
+| **Harnesses/benchmarks** (Colab, browser) | 723 |
+
+Per-backend test code is ~0: backend-specific behaviour is covered by the parametrised parity tests. Adding the training workload grew the shared part
+by ~2.9k lines (775 core + 1.4k kernels + wiring) and each backend runner by only 40-150 lines (lazy second kernel set + raw out path).
+
+---
+
 ## Local Build & Testing
 
 ### Host Native Wheel (Linux / macOS Metal / Windows)

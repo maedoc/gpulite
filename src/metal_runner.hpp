@@ -19,6 +19,10 @@ inline MprSweepResult run_mpr_sweep_metal(
   throw std::runtime_error("Native Metal backend is only available on macOS");
 }
 
+inline GpuTapeOut run_tape_metal(const GpuTapeIn &, int = -1, GpuTimings * = nullptr) {
+  throw std::runtime_error("Native Metal backend is only available on macOS");
+}
+
 }  // namespace gpulite
 
 #else  // __APPLE__ && !__EMSCRIPTEN__
@@ -30,6 +34,9 @@ std::vector<GpuDeviceInfo> enumerate_metal_devices();
 MprSweepResult run_mpr_sweep_metal(
     const MprSweepInputs &in, int device_index = -1,
     GpuTimings *timings = nullptr);
+
+GpuTapeOut run_tape_metal(const GpuTapeIn &in, int device_index = -1,
+                          GpuTimings *timings = nullptr);
 
 }  // namespace gpulite
 

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "gpulite_metal_msl.hpp"
+#include "gpulite_metal_msl_dl.hpp"
 #include "metal_runner.hpp"
 
 #if defined(__APPLE__) && !defined(__EMSCRIPTEN__)
@@ -44,6 +45,37 @@ struct MetalDeviceRunner {
   id<MTLDevice> device = nil;
   id<MTLCommandQueue> queue = nil;
   id<MTLComputePipelineState> pipelines[6] = {nil, nil, nil, nil, nil, nil};
+  id<MTLComputePipelineState> dl_pipelines[12] = {};
+  bool dl_ready = false;
+  bool use_dl = false;
+
+  void ensure_dl() {
+    if (dl_ready) return;
+    std::string err_msg;
+    @autoreleasepool {
+      MTLCompileOptions *opts = [[MTLCompileOptions alloc] init];
+      opts.fastMathEnabled = NO;
+      for (int i = 0; i < 12 && err_msg.empty(); ++i) {
+        NSString *src = [NSString stringWithUTF8String:kMetalDlMsl[i]];
+        NSError *ns_err = nil;
+        id<MTLLibrary> lib = [device newLibraryWithSource:src options:opts error:&ns_err];
+        if (lib == nil) {
+          err_msg = std::string("Metal DL shader compile failed: ") +
+                    (ns_err ? [[ns_err localizedDescription] UTF8String] : "unknown");
+          break;
+        }
+        id<MTLFunction> fn = [lib newFunctionWithName:[NSString stringWithUTF8String:kMetalDlMslEntries[i]]];
+        id<MTLComputePipelineState> pso = [device newComputePipelineStateWithFunction:fn error:&ns_err];
+        if (pso == nil) {
+          err_msg = "Metal DL pipeline creation failed";
+          break;
+        }
+        dl_pipelines[i] = pso;
+      }
+    }
+    if (!err_msg.empty()) throw std::runtime_error(err_msg);
+    dl_ready = true;
+  }
 
   id<MTLBuffer> static_buf = nil;
   id<MTLBuffer> sim_buf = nil;
@@ -143,7 +175,7 @@ struct MetalDeviceRunner {
                 break;
               }
               NSString *entry =
-                  [NSString stringWithUTF8String:kMetalEntryNames[i]];
+                  [NSString stringWithUTF8String:kMetalShaderMslEntries[i]];
               id<MTLFunction> fn = [lib newFunctionWithName:entry];
               if (fn == nil) {
                 err_msg = "Metal entry function missing for kernel " +
@@ -171,8 +203,10 @@ struct MetalDeviceRunner {
     }
   }
 
-  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings) {
+  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings,
+                          std::vector<uint32_t> *raw_out = nullptr) {
     const auto t_g0 = std::chrono::steady_clock::now();
+    const uint32_t pn = use_dl ? 12u : 6u;
 
     const size_t st_b = plan.static_words.size() * sizeof(uint32_t);
     const size_t sim_init_b = plan.sim_init_words.size() * sizeof(uint32_t);
@@ -236,9 +270,9 @@ struct MetalDeviceRunner {
             const uint32_t pid = ch.cmd_meta[k * 3u + 0u];
             const uint32_t wg_x = ch.cmd_meta[k * 3u + 1u];
             const uint32_t pc_off = ch.cmd_meta[k * 3u + 2u];
-            if (wg_x == 0u || pid >= 6u) continue;
+            if (wg_x == 0u || pid >= pn) continue;
             if (pid != last_pid) {
-              [enc setComputePipelineState:pipelines[pid]];
+              [enc setComputePipelineState:(use_dl ? dl_pipelines[pid] : pipelines[pid])];
               last_pid = pid;
             }
             const uint8_t *pc_ptr =
@@ -273,6 +307,10 @@ struct MetalDeviceRunner {
           std::chrono::duration<double>(t_g1 - t_g0).count();
     }
 
+    if (raw_out != nullptr) {
+      raw_out->assign(out_ptr, out_ptr + plan.out_total_words);
+      return MprSweepResult{};
+    }
     const auto t_u0 = std::chrono::steady_clock::now();
     MprSweepResult res = unpack_mpr_sweep_gpu(
         plan.n_sweep, plan.n_emit, plan.n_nodes, plan.has_traces,
@@ -361,6 +399,30 @@ class MetalRunnerCache {
 
 std::vector<GpuDeviceInfo> enumerate_metal_devices() {
   return mtl::MetalRunnerCache::instance().enumerate();
+}
+
+GpuTapeOut run_tape_metal(const GpuTapeIn &in, int device_index, GpuTimings *timings) {
+  if (timings != nullptr) *timings = GpuTimings{};
+  double init_s = 0.0;
+  auto runner = mtl::MetalRunnerCache::instance().get_or_create(device_index, &init_s);
+  std::lock_guard<std::mutex> lk(runner->mtx);
+  const auto t0 = std::chrono::steady_clock::now();
+  runner->ensure_dl();
+  if (timings != nullptr) {
+    timings->init_compile_s = init_s + std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    timings->device_name = runner->device_name;
+  }
+  GpuPreparedPlan plan = make_tape_plan(in, runner->max_wg_x);
+  GpuTapeOut out;
+  runner->use_dl = true;
+  try {
+    runner->run_plan(plan, timings, &out.out_words);
+  } catch (...) {
+    runner->use_dl = false;
+    throw;
+  }
+  runner->use_dl = false;
+  return out;
 }
 
 MprSweepResult run_mpr_sweep_metal(const MprSweepInputs &in, int device_index,

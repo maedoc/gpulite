@@ -70,6 +70,44 @@ inline MprSweepInputs slice_mpr_inputs(const MprSweepInputs &in,
   return sub;
 }
 
+// Generic command tape (training ops, see gpulite/dl): reuses the 7-binding layout.
+struct GpuTapeIn {
+  std::vector<uint32_t> static_words, sim_init_words;
+  std::vector<uint32_t> cmd_meta;  // n * 3: [pid, wg_x, ignored]
+  std::vector<uint32_t> pc_words;  // n * 64
+  uint32_t sim_total_words = 0u, mf_total_words = 0u, out_total_words = 0u;
+};
+
+struct GpuTapeOut {
+  std::vector<uint32_t> out_words;
+};
+
+inline GpuPreparedPlan make_tape_plan(const GpuTapeIn &in, uint32_t max_wg_x) {
+  constexpr uint32_t kChunk = 4096u;
+  GpuPreparedPlan plan;
+  plan.static_words = in.static_words;
+  plan.sim_init_words = in.sim_init_words;
+  plan.sim_total_words = in.sim_total_words;
+  plan.mf_total_words = in.mf_total_words;
+  plan.out_total_words = in.out_total_words;
+  plan.flags_total_words = 0u;
+  const size_t n = in.cmd_meta.size() / 3u;
+  for (size_t s0 = 0; s0 < n; s0 += kChunk) {
+    const size_t cnt = std::min<size_t>(kChunk, n - s0);
+    GpuChunkTape ch;
+    ch.n_cmds = static_cast<uint32_t>(cnt);
+    ch.cmd_meta.resize(cnt * 3u);
+    ch.pc_words.assign(in.pc_words.begin() + s0 * 64u, in.pc_words.begin() + (s0 + cnt) * 64u);
+    for (size_t i = 0; i < cnt; ++i) {
+      ch.cmd_meta[i * 3u + 0u] = in.cmd_meta[(s0 + i) * 3u + 0u];
+      ch.cmd_meta[i * 3u + 1u] = std::min<uint32_t>(in.cmd_meta[(s0 + i) * 3u + 1u], max_wg_x);
+      ch.cmd_meta[i * 3u + 2u] = static_cast<uint32_t>(i * 256u);
+    }
+    plan.chunks.push_back(std::move(ch));
+  }
+  return plan;
+}
+
 template <typename FnRunBatch>
 inline MprSweepResult run_batched_gpu_sweep(
     const MprSweepInputs &in, uint64_t max_binding_bytes,

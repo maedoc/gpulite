@@ -107,6 +107,11 @@ inline uint32_t next_pow2_u32(uint32_t v) {
 
 inline uint32_t align2(uint32_t w) { return (w + 1u) & ~1u; }
 
+// Noise stream key for sweep row `row`. Bit 63 of noise_seed requests common random
+// numbers: every row then shares one noise stream (key from row_seed_offset only),
+// which makes finite-difference gradients across candidate parameters well-posed.
+inline constexpr uint64_t kSharedNoiseBit = 1ull << 63;
+
 struct MprSweepInputs {
   uint32_t n_sweep = 0u;
   uint32_t n_steps = 0u;
@@ -140,6 +145,12 @@ struct MprSweepInputs {
   std::array<float, 2> nsig{0.0f, 0.0f};
   uint64_t row_seed_offset = 0u;  // enables identical PRNG keys across split GPU sub-batches
 };
+
+inline auto sweep_row_key(const MprSweepInputs &in, uint32_t row) {
+  const uint64_t seed = in.noise_seed & ~kSharedNoiseBit;
+  const uint64_t r = (in.noise_seed & kSharedNoiseBit) ? in.row_seed_offset : (in.row_seed_offset + row);
+  return philox4x32_sweep_key(seed, r);
+}
 
 inline void validate_inputs(const MprSweepInputs &in, uint32_t &max_idelay_out,
                             uint32_t &min_idelay_out, uint32_t &H_cap_out) {
@@ -513,7 +524,7 @@ inline MprSweepResult run_mpr_sweep_cpu(const MprSweepInputs &in) {
     for (int l = 0; l < W; ++l) {
       const uint32_t row = base_row + static_cast<uint32_t>(std::min(l, active - 1));
       lane_keys[l] =
-          philox4x32_sweep_key(in.noise_seed, in.row_seed_offset + row);
+          sweep_row_key(in, row);
       lane_cscale[l] = in.coupling_scale[row];
     }
 
@@ -892,7 +903,7 @@ inline GpuPreparedPlan prepare_mpr_sweep_gpu(const MprSweepInputs &in,
     plan.sim_init_words[p_off + (7u * n_nodes) * B_stride + row] =
         f32_to_bits(in.coupling_scale[row]);
     const uint64_t pk =
-        philox4x32_sweep_key(in.noise_seed, in.row_seed_offset + row);
+        sweep_row_key(in, row);
     plan.sim_init_words[pkey_off + 0u * B_stride + row] =
         static_cast<uint32_t>(pk & 0xFFFFFFFFull);
     plan.sim_init_words[pkey_off + 1u * B_stride + row] =

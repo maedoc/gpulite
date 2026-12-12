@@ -37,10 +37,19 @@ inline MprSweepResult run_mpr_sweep_hip(
   throw std::runtime_error("Native HIP backend is unavailable under Emscripten WASM");
 }
 
+inline GpuTapeOut run_tape_cuda(const GpuTapeIn &, int = -1, GpuTimings * = nullptr) {
+  throw std::runtime_error("Native CUDA backend is unavailable under Emscripten WASM");
+}
+
+inline GpuTapeOut run_tape_hip(const GpuTapeIn &, int = -1, GpuTimings * = nullptr) {
+  throw std::runtime_error("Native HIP backend is unavailable under Emscripten WASM");
+}
+
 }  // namespace gpulite
 
 #else  // !__EMSCRIPTEN__
 
+#include "cuda_hip_dl_kernels.hpp"
 #include "cuda_hip_kernels.hpp"
 
 #if defined(_WIN32)
@@ -322,6 +331,12 @@ struct CudaDeviceRunner {
   CUmodule mod = nullptr;
   CUstream stream = nullptr;
   CUfunction fns[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+  CUmodule dl_mod = nullptr;
+  CUfunction dl_fns[12] = {};
+  bool dl_ready = false;
+  const CUfunction *cur_fns = nullptr;
+  uint32_t cur_n = 6u;
+  int cc_major = 7, cc_minor = 0;
 
   CUdeviceptr d_static = 0u, d_sim = 0u, d_mf = 0u, d_out = 0u, d_flags = 0u;
   size_t cap_static = 0u, cap_sim = 0u, cap_mf = 0u, cap_out = 0u, cap_flags = 0u;
@@ -342,9 +357,8 @@ struct CudaDeviceRunner {
     cap = alloc;
   }
 
-  std::string compile_with_nvrtc(const char *arch_flag, bool use_cubin,
+  std::string compile_with_nvrtc(const std::string &ksrc, const char *arch_flag, bool use_cubin,
                                  std::vector<char> &image_out) {
-    const std::string &ksrc = cuda_hip_kernel_source();
     nvrtcProgram prog = nullptr;
     nvrtcResult nr = api().nvrtcCreateProgram(
         &prog, ksrc.c_str(), "gpulite_kernels.cu", 0, nullptr, nullptr);
@@ -387,6 +401,41 @@ struct CudaDeviceRunner {
     return {};
   }
 
+  CUmodule load_module(const std::string &src) {
+    const auto &a = api();
+    const std::string arch_ptx = "--gpu-architecture=compute_" + std::to_string(cc_major) + std::to_string(cc_minor);
+    const std::string arch_sm = "--gpu-architecture=sm_" + std::to_string(cc_major) + std::to_string(cc_minor);
+    struct Attempt {
+      std::string flag;
+      bool cubin;
+    };
+    const Attempt attempts[3] = {{arch_ptx, false}, {arch_sm, true}, {"--gpu-architecture=compute_70", false}};
+    std::vector<char> img;
+    std::string last_err;
+    for (const auto &att : attempts) {
+      std::string comp_err = compile_with_nvrtc(src, att.flag.c_str(), att.cubin, img);
+      if (!comp_err.empty()) {
+        last_err = comp_err;
+        continue;
+      }
+      CUmodule m = nullptr;
+      CUresult lr = a.cuModuleLoadData(&m, img.data());
+      if (lr == 0) return m;
+      last_err = "cuModuleLoadData failed (" + a.err_str(lr) + ") for " + att.flag;
+    }
+    throw std::runtime_error(last_err);
+  }
+
+  void ensure_dl() {
+    if (dl_ready) return;
+    cu_check(api().cuCtxSetCurrent(ctx), "cuCtxSetCurrent");
+    dl_mod = load_module(cuda_hip_dl_source());
+    for (int i = 0; i < 12; ++i) {
+      cu_check(api().cuModuleGetFunction(&dl_fns[i], dl_mod, kDlKernelNames[i]), "cuModuleGetFunction(dl)");
+    }
+    dl_ready = true;
+  }
+
   void init(int idx) {
     const auto &a = api();
     if (!a.ok) {
@@ -420,54 +469,25 @@ struct CudaDeviceRunner {
     int cc_maj = 7, cc_min = 0;
     a.cuDeviceGetAttribute(&cc_maj, 75 /*COMPUTE_CAPABILITY_MAJOR*/, dev);
     a.cuDeviceGetAttribute(&cc_min, 76 /*COMPUTE_CAPABILITY_MINOR*/, dev);
+    cc_major = cc_maj;
+    cc_minor = cc_min;
 
     cu_check(a.cuDevicePrimaryCtxRetain(&ctx, dev), "cuDevicePrimaryCtxRetain");
     cu_check(a.cuCtxSetCurrent(ctx), "cuCtxSetCurrent");
     cu_check(a.cuStreamCreate(&stream, 1u /*CU_STREAM_NON_BLOCKING*/), "cuStreamCreate");
 
-    std::string arch_ptx = "--gpu-architecture=compute_" +
-                           std::to_string(cc_maj) + std::to_string(cc_min);
-    std::string arch_sm = "--gpu-architecture=sm_" +
-                          std::to_string(cc_maj) + std::to_string(cc_min);
-
-    std::vector<char> img;
-    bool loaded = false;
-    std::string last_err;
-
-    // Try native compute_<maj><min> PTX first, then native sm_<maj><min> CUBIN, then compute_70 PTX.
-    struct Attempt {
-      std::string flag;
-      bool cubin;
-    };
-    const Attempt attempts[3] = {
-        {arch_ptx, false},
-        {arch_sm, true},
-        {"--gpu-architecture=compute_70", false},
-    };
-    for (const auto &att : attempts) {
-      std::string comp_err = compile_with_nvrtc(att.flag.c_str(), att.cubin, img);
-      if (!comp_err.empty()) {
-        last_err = comp_err;
-        continue;
-      }
-      CUresult lr = a.cuModuleLoadData(&mod, img.data());
-      if (lr == 0) {
-        loaded = true;
-        break;
-      }
-      last_err = "cuModuleLoadData failed (" + a.err_str(lr) + ") for " + att.flag;
-    }
-    if (!loaded) {
-      throw std::runtime_error(last_err);
-    }
+    mod = load_module(cuda_hip_kernel_source());
     for (int i = 0; i < 6; ++i) {
       cu_check(a.cuModuleGetFunction(&fns[i], mod, kKernelNames[i]), "cuModuleGetFunction");
     }
   }
 
-  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings) {
+  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings,
+                          std::vector<uint32_t> *raw_out = nullptr) {
     const auto t_g0 = std::chrono::steady_clock::now();
     const auto &a = api();
+    const CUfunction *pf = cur_fns ? cur_fns : fns;
+    const uint32_t pn = cur_fns ? cur_n : 6u;
     cu_check(a.cuCtxSetCurrent(ctx), "cuCtxSetCurrent");
 
     const size_t st_b = plan.static_words.size() * sizeof(uint32_t);
@@ -510,7 +530,7 @@ struct CudaDeviceRunner {
         const uint32_t pid = ch.cmd_meta[k * 3u + 0u];
         const uint32_t wg_x = ch.cmd_meta[k * 3u + 1u];
         const uint32_t pc_off = ch.cmd_meta[k * 3u + 2u];
-        if (wg_x == 0u || pid >= 6u) continue;
+        if (wg_x == 0u || pid >= pn) continue;
         HostPushConstants pc{};
         const uint8_t *pc_ptr =
             reinterpret_cast<const uint8_t *>(ch.pc_words.data()) + pc_off;
@@ -518,7 +538,7 @@ struct CudaDeviceRunner {
         void *args[7] = {
             &d_static, &d_sim, &d_mf, &d_out, &d_flags, &ubo, &pc,
         };
-        cu_check(a.cuLaunchKernel(fns[pid], std::min(wg_x, max_wg_x), 1u, 1u,
+        cu_check(a.cuLaunchKernel(pf[pid], std::min(wg_x, max_wg_x), 1u, 1u,
                                   64u, 1u, 1u, 0u, stream, args, nullptr),
                  "cuLaunchKernel");
       }
@@ -541,6 +561,14 @@ struct CudaDeviceRunner {
       timings->gpu_exec_map_s += std::chrono::duration<double>(t_g1 - t_g0).count();
     }
 
+    if (raw_out != nullptr) {
+      raw_out->assign(host_out.begin(), host_out.begin() + plan.out_total_words);
+      return MprSweepResult{};
+    }
+    if (raw_out != nullptr) {
+      raw_out->assign(host_out.begin(), host_out.begin() + plan.out_total_words);
+      return MprSweepResult{};
+    }
     const auto t_u0 = std::chrono::steady_clock::now();
     MprSweepResult res = unpack_mpr_sweep_gpu(
         plan.n_sweep, plan.n_emit, plan.n_nodes, plan.has_traces,
@@ -749,6 +777,11 @@ struct HipDeviceRunner {
   hipModule_t mod = nullptr;
   hipStream_t stream = nullptr;
   hipFunction_t fns[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+  hipModule_t dl_mod = nullptr;
+  hipFunction_t dl_fns[12] = {};
+  bool dl_ready = false;
+  const hipFunction_t *cur_fns = nullptr;
+  uint32_t cur_n = 6u;
 
   void *d_static = nullptr, *d_sim = nullptr, *d_mf = nullptr;
   void *d_out = nullptr, *d_flags = nullptr;
@@ -829,9 +862,47 @@ struct HipDeviceRunner {
     }
   }
 
-  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings) {
+  hipModule_t compile_module(const std::string &ksrc) {
+    const auto &a = api();
+    hiprtcProgram prog = nullptr;
+    if (a.hiprtcCreateProgram(&prog, ksrc.c_str(), "gpulite_dl.hip", 0, nullptr, nullptr) != 0 || prog == nullptr) {
+      throw std::runtime_error("hiprtcCreateProgram(dl) failed");
+    }
+    hiprtcResult cr = a.hiprtcCompileProgram(prog, 0, nullptr);
+    size_t log_sz = 0u;
+    a.hiprtcGetProgramLogSize(prog, &log_sz);
+    std::string log(log_sz, '\0');
+    if (log_sz > 0u) a.hiprtcGetProgramLog(prog, log.data());
+    if (cr != 0) {
+      a.hiprtcDestroyProgram(&prog);
+      throw std::runtime_error("HIPRTC compile(dl) failed: " + log);
+    }
+    size_t code_sz = 0u;
+    a.hiprtcGetCodeSize(prog, &code_sz);
+    std::vector<char> code(code_sz);
+    a.hiprtcGetCode(prog, code.data());
+    a.hiprtcDestroyProgram(&prog);
+    hipModule_t m = nullptr;
+    hip_check(a.hipModuleLoadData(&m, code.data()), "hipModuleLoadData(dl)");
+    return m;
+  }
+
+  void ensure_dl() {
+    if (dl_ready) return;
+    hip_check(api().hipSetDevice(device_index), "hipSetDevice");
+    dl_mod = compile_module(cuda_hip_dl_source());
+    for (int i = 0; i < 12; ++i) {
+      hip_check(api().hipModuleGetFunction(&dl_fns[i], dl_mod, kDlKernelNames[i]), "hipModuleGetFunction(dl)");
+    }
+    dl_ready = true;
+  }
+
+  MprSweepResult run_plan(const GpuPreparedPlan &plan, GpuTimings *timings,
+                          std::vector<uint32_t> *raw_out = nullptr) {
     const auto t_g0 = std::chrono::steady_clock::now();
     const auto &a = api();
+    const hipFunction_t *pf = cur_fns ? cur_fns : fns;
+    const uint32_t pn = cur_fns ? cur_n : 6u;
     hip_check(a.hipSetDevice(device_index), "hipSetDevice");
 
     const size_t st_b = plan.static_words.size() * sizeof(uint32_t);
@@ -873,7 +944,7 @@ struct HipDeviceRunner {
         const uint32_t pid = ch.cmd_meta[k * 3u + 0u];
         const uint32_t wg_x = ch.cmd_meta[k * 3u + 1u];
         const uint32_t pc_off = ch.cmd_meta[k * 3u + 2u];
-        if (wg_x == 0u || pid >= 6u) continue;
+        if (wg_x == 0u || pid >= pn) continue;
         HostPushConstants pc{};
         const uint8_t *pc_ptr =
             reinterpret_cast<const uint8_t *>(ch.pc_words.data()) + pc_off;
@@ -881,7 +952,7 @@ struct HipDeviceRunner {
         void *args[7] = {
             &d_static, &d_sim, &d_mf, &d_out, &d_flags, &ubo, &pc,
         };
-        hip_check(a.hipModuleLaunchKernel(fns[pid], std::min(wg_x, max_wg_x), 1u, 1u,
+        hip_check(a.hipModuleLaunchKernel(pf[pid], std::min(wg_x, max_wg_x), 1u, 1u,
                                           64u, 1u, 1u, 0u, stream, args, nullptr),
                   "hipModuleLaunchKernel");
       }
@@ -987,6 +1058,64 @@ inline std::vector<GpuDeviceInfo> enumerate_cuda_devices() {
 
 inline std::vector<GpuDeviceInfo> enumerate_hip_devices() {
   return gpu_dyn::hip_rt::HipRunnerCache::instance().enumerate();
+}
+
+inline GpuTapeOut run_tape_cuda(const GpuTapeIn &in, int device_index = -1,
+                                GpuTimings *timings = nullptr) {
+  if (timings != nullptr) *timings = GpuTimings{};
+  double init_s = 0.0;
+  auto runner = gpu_dyn::cuda_rt::CudaRunnerCache::instance().get_or_create(device_index, &init_s);
+  std::lock_guard<std::mutex> lk(runner->mtx);
+  const auto t0 = std::chrono::steady_clock::now();
+  runner->ensure_dl();
+  const auto t1 = std::chrono::steady_clock::now();
+  if (timings != nullptr) {
+    timings->init_compile_s = init_s + std::chrono::duration<double>(t1 - t0).count();
+    timings->device_name = runner->device_name;
+  }
+  GpuPreparedPlan plan = make_tape_plan(in, runner->max_wg_x);
+  runner->cur_fns = runner->dl_fns;
+  runner->cur_n = 12u;
+  GpuTapeOut out;
+  try {
+    runner->run_plan(plan, timings, &out.out_words);
+  } catch (...) {
+    runner->cur_fns = nullptr;
+    runner->cur_n = 6u;
+    throw;
+  }
+  runner->cur_fns = nullptr;
+  runner->cur_n = 6u;
+  return out;
+}
+
+inline GpuTapeOut run_tape_hip(const GpuTapeIn &in, int device_index = -1,
+                               GpuTimings *timings = nullptr) {
+  if (timings != nullptr) *timings = GpuTimings{};
+  double init_s = 0.0;
+  auto runner = gpu_dyn::hip_rt::HipRunnerCache::instance().get_or_create(device_index, &init_s);
+  std::lock_guard<std::mutex> lk(runner->mtx);
+  const auto t0 = std::chrono::steady_clock::now();
+  runner->ensure_dl();
+  const auto t1 = std::chrono::steady_clock::now();
+  if (timings != nullptr) {
+    timings->init_compile_s = init_s + std::chrono::duration<double>(t1 - t0).count();
+    timings->device_name = runner->device_name;
+  }
+  GpuPreparedPlan plan = make_tape_plan(in, runner->max_wg_x);
+  runner->cur_fns = runner->dl_fns;
+  runner->cur_n = 12u;
+  GpuTapeOut out;
+  try {
+    runner->run_plan(plan, timings, &out.out_words);
+  } catch (...) {
+    runner->cur_fns = nullptr;
+    runner->cur_n = 6u;
+    throw;
+  }
+  runner->cur_fns = nullptr;
+  runner->cur_n = 6u;
+  return out;
 }
 
 inline MprSweepResult run_mpr_sweep_cuda(

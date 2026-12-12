@@ -19,7 +19,9 @@ from playwright.sync_api import sync_playwright
 
 SITE_TAR = Path("/content/gpulite_site.tar.gz")
 SITE_DIR = Path("/content/site")
-OUT_JSON = Path("/content/colab_webgpu_results.json")
+OUT_JSON = Path(os.environ.get("GPULITE_OUT", "/content/colab_webgpu_results.json"))
+NB_NAME = os.environ.get("GPULITE_NB", "mpr_cpu_vs_webgpu.ipynb")
+REQUIRE_KEYS = [k for k in os.environ.get("GPULITE_REQUIRE", "deterministic,stoch_feat_512").split(",") if k]
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -48,7 +50,7 @@ def main() -> int:
     SITE_DIR.mkdir(parents=True, exist_ok=True)
     subprocess.run(["tar", "-xzf", str(SITE_TAR), "-C", str(SITE_DIR)], check=True)
 
-    nb_candidates = list(SITE_DIR.rglob("mpr_cpu_vs_webgpu.ipynb"))
+    nb_candidates = list(SITE_DIR.rglob(NB_NAME))
     assert nb_candidates, f"Notebook not found in {SITE_DIR}"
     nb_path = nb_candidates[0]
     nb_data = json.loads(nb_path.read_text(encoding="utf-8"))
@@ -196,8 +198,8 @@ def main() -> int:
             assert not adapter_info.get("isFallbackAdapter", False), (
                 f"Refusing software fallback WebGPU adapter: {adapter_info}"
             )
-            assert "deterministic" in bench_summary["parity"], "Missing deterministic parity results"
-            assert "stoch_feat_512" in bench_summary["parity"], "Missing stochastic feature parity results"
+            for key in REQUIRE_KEYS:
+                assert key in bench_summary.get("parity", {}), f"Missing parity result {key!r}"
             bench_summary["browser_gpu_probe"] = gpu_probe
             bench_summary["console_errors"] = console_errors
             OUT_JSON.write_text(json.dumps(bench_summary, indent=2), encoding="utf-8")

@@ -36,6 +36,8 @@ tests:
         - lib/python*/site-packages/gpulite/webgpu_runner.py
         - lib/python*/site-packages/gpulite/data/connectivity_76.npz
         - lib/python*/site-packages/gpulite/shaders/common.wgsl
+        - lib/python*/site-packages/gpulite/shaders_dl/dl_common.wgsl
+        - lib/python*/site-packages/gpulite/dl/tape.py
         - lib/python*/site-packages/gpulite_cpp-*.dist-info/METADATA
         - lib/python*/site-packages/gpulite_cpp-*.dist-info/INSTALLER
         - lib/python*/site-packages/gpulite_cpp-*.dist-info/RECORD

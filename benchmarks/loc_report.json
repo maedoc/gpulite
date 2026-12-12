@@ -1,0 +1,93 @@
+{
+ "runtime_shared": {
+  "sweep_core": {
+   "src/mpr_sweep.hpp (types, Philox, validate, GPU planner/unpack)": 881,
+   "src/gpu_common.hpp": 183,
+   "src/nb_module.cpp": 441,
+   "gpulite/__init__.py": 437,
+   "gpulite/fit.py (FC/FCD fit)": 192
+  },
+  "training_core": {
+   "gpulite/dl/ops.py (op ABI)": 85,
+   "gpulite/dl/tape.py (tape builder + autodiff)": 345,
+   "gpulite/dl/vsearch.py (reduced two-stage model)": 277,
+   "gpulite/dl/backends.py (dispatch)": 68
+  },
+  "kernels": {
+   "WGSL sweep kernels (WebGPU+wgpu+Vulkan+Metal)": 807,
+   "WGSL training-tape kernels (same 4 backends)": 282,
+   "CUDA/HIP sweep kernels (src/cuda_hip_kernels.hpp)": 531,
+   "CUDA/HIP training-tape kernels (src/cuda_hip_dl_kernels.hpp)": 234,
+   "CUDA/HIP shared loader/dlopen glue (cuda_hip_runner.hpp)": 299
+  },
+  "total": 5062
+ },
+ "runtime_per_backend": {
+  "cpu": {
+   "files": {
+    "src/mpr_sweep.hpp run_mpr_sweep_cpu (C++ SIMD)": 279,
+    "gpulite/dl/cpu.py (numpy interpreter)": 204
+   },
+   "total": 483
+  },
+  "webgpu (browser, pyjs+JS)": {
+   "files": {
+    "gpulite/webgpu_runner.py": 726
+   },
+   "total": 726
+  },
+  "wgpu (native wgpu-py)": {
+   "files": {
+    "gpulite/wgpu_native_runner.py": 655
+   },
+   "total": 655
+  },
+  "vulkan": {
+   "files": {
+    "src/vk_runner.hpp (incl. 417 lines inline Vulkan ABI)": 1549
+   },
+   "total": 1549
+  },
+  "metal": {
+   "files": {
+    "src/metal_runner.hpp": 43,
+    "src/metal_runner.mm": 458
+   },
+   "total": 501
+  },
+  "cuda": {
+   "files": {
+    "src/cuda_hip_runner.hpp cuda_rt": 474
+   },
+   "total": 474
+  },
+  "hip": {
+   "files": {
+    "src/cuda_hip_runner.hpp hip_rt": 394
+   },
+   "total": 394
+  }
+ },
+ "runtime_per_backend_total": 4782,
+ "runtime_total": 9844,
+ "tests_shared": {
+  "files": {
+   "tests/test_host_cpp.py": 136,
+   "tests/test_all_backends.py": 219,
+   "tests/test_dl_tape.py": 48,
+   "tests/test_dl_backends.py": 34
+  },
+  "total": 437
+ },
+ "tests_harness": {
+  "files": {
+   "tests/colab_bench_all.py": 283,
+   "tests/colab_bench_usecases.py": 136,
+   "tests/colab_run_lite_bench.py": 228,
+   "tests/colab_setup.py": 76
+  },
+  "total": 723
+ },
+ "shared_fraction_runtime": 0.5142218610321008,
+ "notes": "Excluded: generated src/gpulite_*_{spv,msl}*.hpp, benchmark JSON, notebooks, docs, CI/build files."
+}
