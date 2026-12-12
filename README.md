@@ -110,7 +110,7 @@ rasteriser**) as the Vulkan/wgpu device. Treat the lavapipe rows as correctness 
   the objective at four probe points differs by at most 3.5e-4.
 * Training parity: 3 Adam iterations agree with numpy to `rtol 2e-3` (losses) / `atol 5e-3` (weights); after 200 iterations float32 drift is
   visible (max |dparams| 0.074, held-out accuracy differs by 1.8 points), as expected for different summation orders.
-* **Not yet run on real hardware**: CUDA/HIP training kernels, Metal training kernels (compile checked on `macos-15` CI), browser WebGPU runs of both
+* **Not yet run on real hardware**: CUDA/HIP training kernels, Metal training kernels (the extension compiles on `macos-15`; the tape parity tests are only now wired into CI, see below), browser WebGPU runs of both
   notebooks, and any T4/L4/A100 timings for these two use cases. The sweep benchmarks above were measured on a Tesla T4.
 
 ### Lines of code (hand-written only; generated SPIR-V/MSL headers, JSON, notebooks and docs excluded)
@@ -135,7 +135,7 @@ Produced by [tools/loc_report.py](tools/loc_report.py) ([benchmarks/loc_report.j
 | **Harnesses/benchmarks** (Colab, browser) | 723 |
 
 Per-backend test code is ~0: backend-specific behaviour is covered by the parametrised parity tests. Adding the training workload grew the shared part
-by ~2.9k lines (775 core + 1.4k kernels + wiring) and each backend runner by only 40-150 lines (lazy second kernel set + raw out path).
+by ~2.9k lines (775 core + 1.4k kernels + wiring) and each backend runner by roughly 80-110 lines (lazy second kernel set + raw output path).
 
 ---
 
