@@ -15,10 +15,10 @@ Portable C++17 / WGSL proof-of-concept porting [The Virtual Brain (TVB)](https:/
 |---|---|---|---|---|
 | **CPU (`cpu`)** | C++17 `#pragma omp simd` (`-ffp-contract=off`), FP64 stats | Native C++ (`_gpulite_cpp`) | None (`numpy`) | x86_64 AVX2, WASM `simd128` |
 | **Browser WebGPU (`webgpu`)** | JupyterLite `xeus-python` + `pyjs` -> JS `navigator.gpu` | 6 WGSL shaders (`f32` + Dekker–Knuth `ds64`) | WebGPU browser | Chrome on Tesla T4 |
-| **Native `wgpu` (`wgpu`)** | `gpulite.wgpu_native_runner` (`wgpu-py` / `wgpu-native`) | Same 6 WGSL shaders (`ds64`) | Optional `pip install wgpu` | Tesla T4 (Vulkan), Mesa `llvmpipe` |
-| **Native Vulkan 1.1 (`vulkan`)** | `src/vk_runner.hpp` (`dlopen` `libvulkan`, zero SDK build dep) | WGSL -> AOT SPIR-V 1.1 ([tools/compile_shaders.py](tools/compile_shaders.py)) | System Vulkan loader + ICD | Tesla T4, Mesa `llvmpipe` |
+| **Native `wgpu` (`wgpu`)** | `gpulite.wgpu_native_runner` (`wgpu-py` / `wgpu-native`) | Same 6 WGSL shaders (`ds64`) | Optional `pip install wgpu` | Tesla T4 & NVIDIA L4 (Vulkan), Mesa `llvmpipe` |
+| **Native Vulkan 1.1 (`vulkan`)** | `src/vk_runner.hpp` (`dlopen` `libvulkan`, zero SDK build dep) | WGSL -> AOT SPIR-V 1.1 ([tools/compile_shaders.py](tools/compile_shaders.py)) | System Vulkan loader + ICD | Tesla T4, NVIDIA L4, Mesa `llvmpipe` |
 | **Apple Metal (`metal`)** | `src/metal_runner.mm` (ARC Obj-C++, `MTLResourceStorageModeShared`) | WGSL -> AOT MSL 2.3 via `gpulite-naga-msl` | macOS Metal framework | Apple M1 (macOS 15.5), `macos-15` CI |
-| **CUDA (`cuda`)** | `src/cuda_hip_runner.hpp` (`dlopen` driver + NVRTC), real FP64 stats | Headerless C++ kernel source ([src/cuda_hip_kernels.hpp](src/cuda_hip_kernels.hpp)) | NVIDIA Driver + NVRTC | Tesla T4 (CUDA 13.0) |
+| **CUDA (`cuda`)** | `src/cuda_hip_runner.hpp` (`dlopen` driver + NVRTC), real FP64 stats | Headerless C++ kernel source ([src/cuda_hip_kernels.hpp](src/cuda_hip_kernels.hpp)) | NVIDIA Driver + NVRTC | Tesla T4 & NVIDIA L4 (CUDA 13.0) |
 | **HIP / ROCm (`hip`)** | Same C++ runner + kernel source (`dlopen` `libamdhip64` + `libhiprtc`) | Shared with CUDA (`kCudaHipKernelPart*`) | AMD ROCm / HIP runtime | Clean unavailable error without ROCm |
 
 ```text
@@ -57,14 +57,18 @@ Measured on Colab NVIDIA **Tesla T4** (`driver 580.82.07`, CUDA 13.0 NVRTC, Vulk
 
 > In `stoch_512` (`1000` steps, `nsig=(0.05, 0.05)`), `99.9%` of the `77,824` series agree to `< 3.5e-03` across all GPU backends; one noise-driven critical node at `row=372, node=24` exhibits a timing shift across a saddle-node spike threshold (`max kurtosis diff = 0.293` on `cuda`, `3.850` on `vulkan`/`wgpu`). All `21/21` parity tests in [tests/test_all_backends.py](tests/test_all_backends.py) pass on T4 (`cpu`, `cuda`, `vulkan`, `wgpu`) and locally on Mesa `llvmpipe` (`20/20` tests including `tests/test_host_cpp.py`).
 
-#### Warm Steady-State Wall Time & Speedup vs Native CPU (`B = 2048`)
+#### Warm Steady-State Wall Time & Speedup vs Native CPU (`B = 2048`) — Tesla T4 & NVIDIA L4
 
-| Workload | `cpu:host` (2 vCPU) | **`cuda`** (NVRTC, FP64 stats) | **`vulkan`** (AOT SPIR-V 1.1 `ds64`) | **`wgpu`** (`wgpu-py` WGSL `ds64`) |
+Raw sweep data: [benchmarks/colab_t4_all_backends.json](benchmarks/colab_t4_all_backends.json) (Tesla T4) and [benchmarks/colab_l4_all_backends.json](benchmarks/colab_l4_all_backends.json) (NVIDIA L4, `driver 580.82.07`, cold init: `vulkan 103.8 ms`, `cuda 334.2 ms`, `wgpu 978.1 ms`, identical parity numbers).
+
+| GPU / Workload (`B = 2048`) | `cpu:host` (2 vCPU) | **`cuda`** (NVRTC, FP64 stats) | **`vulkan`** (AOT SPIR-V 1.1 `ds64`) | **`wgpu`** (`wgpu-py` WGSL `ds64`) |
 |---|---:|---:|---:|---:|
-| **`MPR-Raw`** (`B=2048`, `400` steps, `retain_traces=True`) | `1373.7 ms` (`1,491 sw/s`) | **`168.7 ms` (`12,140 sw/s`, `8.1x`)** | **`171.2 ms` (`11,965 sw/s`, `8.0x`)** | `310.9 ms` (`6,588 sw/s`, `4.4x`) |
-| **`MPR-StochFeat`** (`B=2048`, `1000` steps, `nsig=0.05`, 4 moments) | `9237.1 ms` (`222 sw/s`) | **`146.6 ms` (`13,969 sw/s`, `63.0x`)** | **`187.0 ms` (`10,950 sw/s`, `49.4x`)** | `329.1 ms` (`6,222 sw/s`, `28.1x`) |
+| **T4 `MPR-Raw`** (`400` steps, `retain_traces=True`) | `1373.7 ms` (`1,491 sw/s`) | **`168.7 ms` (`12,140 sw/s`, `8.1x`)** | **`171.2 ms` (`11,965 sw/s`, `8.0x`)** | `310.9 ms` (`6,588 sw/s`, `4.4x`) |
+| **T4 `MPR-StochFeat`** (`1000` steps, `nsig=0.05`, 4 moments) | `9237.1 ms` (`222 sw/s`) | **`146.6 ms` (`13,969 sw/s`, `63.0x`)** | **`187.0 ms` (`10,949 sw/s`, `49.4x`)** | `329.1 ms` (`6,222 sw/s`, `28.1x`) |
+| **L4 `MPR-Raw`** (`400` steps, `retain_traces=True`) | `1452.8 ms` (`1,410 sw/s`) | `148.5 ms` (`13,789 sw/s`, `9.8x`) | **`135.2 ms` (`15,142 sw/s`, `10.7x`)** | `247.5 ms` (`8,273 sw/s`, `5.9x`) |
+| **L4 `MPR-StochFeat`** (`1000` steps, `nsig=0.05`, 4 moments) | `9156.3 ms` (`224 sw/s`) | **`107.6 ms` (`19,033 sw/s`, `85.1x`)** | **`118.5 ms` (`17,282 sw/s`, `77.3x`)** | `216.2 ms` (`9,474 sw/s`, `42.4x`) |
 
-Notice that WGSL -> AOT SPIR-V 1.1 with emulated `ds64` (`187.0 ms`) runs within **1.28x** of hand-written NVRTC CUDA with native hardware FP64 (`146.6 ms`) on `MPR-StochFeat` (`B = 2048`) while remaining a `~125 ms` cold-init AOT Vulkan module with zero runtime compiler.
+WGSL -> AOT SPIR-V 1.1 with emulated `ds64` runs within **1.28x** of hand-written NVRTC CUDA on T4 (`187.0` vs `146.6 ms`) and **1.10x** on Ada L4 (`118.5` vs `107.6 ms`) on `MPR-StochFeat` (`B = 2048`), and edges out CUDA on L4 `MPR-Raw` (`135.2` vs `148.5 ms`), while remaining a `~104-125 ms` cold-init AOT Vulkan module with zero runtime compiler.
 
 ### 2. Browser JupyterLite WebGPU vs. WASM-SIMD128 ([benchmarks/colab_t4_results.json](benchmarks/colab_t4_results.json))
 
@@ -85,53 +89,43 @@ Two workloads were added on top of the sweep kernels. Both run through the same 
 same command-tape replay) and have notebooks in the JupyterLite site:
 [fit_mpr_fc_fcd.ipynb](notebooks/fit_mpr_fc_fcd.ipynb) and [mhsa_vsearch_two_stage.ipynb](notebooks/mhsa_vsearch_two_stage.ipynb).
 
-1. **MPR FC/FCD fit** ([gpulite/fit.py](gpulite/fit.py)). Fits `(G, eta)` of the 76-region MPR model to FC / FCD statistics. Every optimizer
-   iteration is one sweep batch (rows = candidates): a cross-entropy-method ES and multi-start central-difference Adam (common random numbers
-   via bit 63 of `noise_seed`). FC/FCD statistics run on the host (numpy) for every backend. *Target = twin experiment with frozen noise*:
-   FC statistics of this model near its bistable ridge are very noise-sensitive, so an independent noise realisation is not identifiable
-   with the short runs used here. The loss landscape is rugged; ES gets near but not exactly to the truth `(5.0, -4.6)` in the short budgets below.
+1. **MPR FC/FCD fit** ([gpulite/fit.py](gpulite/fit.py)). Fits `(G, eta)` of the 76-region MPR model to pooled-ensemble FC / FCD statistics (`n_rep = 8` common-random-number replicate streams per candidate via bits 56..63 of `noise_seed`, vs an independent 16-replicate target ensemble at `(5.0, -4.6)`). Pooling smooths the chaotic bistable switching so finite-difference gradients point cleanly downhill. Every optimizer iteration is one sweep batch (`candidates x n_rep` rows): **elitist cross-entropy-method ES** (`afit_es`) and **multi-start central-difference Adam** (`afit_fd_adam`, decaying step size & probe width). FC/FCD statistics run on the host (numpy) for every backend.
 2. **Reduced two-stage CT-MHSA visual search** ([gpulite/dl/](gpulite/dl/)). Stage 1 = teacher-forced scanpaths, stage 2 = soft-fixation policy, fast-weight
    (delta-rule) multi-head memory, BPTT, AdamW. The forward pass is written once; **reverse-mode gradients are generated at tape-build time**
    (VJP rules emit the same 12-kernel op ABI) and verified against float64 finite differences. It is *reduced* relative to tvb-root PR #820: no CNN fovea,
    variational connectome, RL, hazard-RT or BOLD terms.
 
-### Results on a Colab Tesla T4 (2 vCPU host)
+### Results on Colab Tesla T4 & NVIDIA L4 (2 vCPU host)
 
-Raw data: [benchmarks/colab_t4_usecases.json](benchmarks/colab_t4_usecases.json) (native backends),
+Raw data: [benchmarks/colab_t4_usecases.json](benchmarks/colab_t4_usecases.json) (native backends on T4),
 [benchmarks/colab_t4_browser_fit.json](benchmarks/colab_t4_browser_fit.json) and
-[benchmarks/colab_t4_browser_vsearch.json](benchmarks/colab_t4_browser_vsearch.json) (Chrome WebGPU, JupyterLite notebooks).
-All 33 tests (sweep parity, tape autodiff, tape cross-backend parity) pass on the T4 for `cpu`, `cuda`, `vulkan` and `wgpu`.
+[benchmarks/colab_t4_browser_vsearch.json](benchmarks/colab_t4_browser_vsearch.json) (Chrome WebGPU, JupyterLite notebooks on T4).
+All **55/55** non-Metal tests (sweep parity, tape autodiff, tape cross-backend parity, replicate CRN streams, `fd_gradient` descent + parity, and monotone ES/FD-Adam convergence in [tests/test_fit.py](tests/test_fit.py)) pass on T4 for `cpu`, `cuda`, `vulkan`, and `wgpu`.
 
 **Reduced two-stage CT-MHSA vsearch** (200 + 200 BPTT iterations, batch 64, ~68k commands; chance 0.059, always-absent 0.25):
 
-| Backend | Training (it/s) | Speed-up vs CPU | Held-out accuracy (feature / conjunction) |
+| Backend | T4 Training (it/s) | L4 Training (it/s) | Held-out accuracy (feature / conjunction) |
 |---|---:|---:|---|
-| `cpu` (numpy BLAS tape interpreter) | 72.2 | 1.0x | 0.486 (0.597 / 0.349) |
-| `cuda` (NVRTC kernels) | 559.9 | 7.8x | 0.502 (0.611 / 0.367) |
-| `vulkan` (AOT SPIR-V from WGSL) | 272.7 | 3.8x | 0.477 (0.583 / 0.345) |
-| `wgpu` (WGSL) | 252.7 | 3.5x | 0.477 (0.583 / 0.345) |
-| browser WebGPU (Chrome) | 60.2 | 2.8x vs 21.2 it/s browser CPU | 0.441 (0.507 / 0.368) |
+| `cpu` (numpy BLAS tape interpreter) | 66.0 (`1.0x`) | 70.1 (`1.0x`) | 0.486 (0.597 / 0.349) |
+| `cuda` (NVRTC kernels) | 569.2 (`8.6x`) | **781.4 (`11.1x`)** | 0.502 (0.611 / 0.367) |
+| `vulkan` (AOT SPIR-V from WGSL) | 281.4 (`4.3x`) | 342.2 (`4.9x`) | 0.477 (0.583 / 0.345) |
+| `wgpu` (WGSL) | 293.7 (`4.5x`) | 357.5 (`5.1x`) | 0.477 (0.583 / 0.345) |
+| browser WebGPU (Chrome, T4) | 67.2 (`3.5x` vs `19.1` browser CPU) | — | 0.441 (0.507 / 0.368) |
 
-**MPR FC/FCD fit** (ES: 12 generations x 256 candidates = 3,072 simulations of 6,000 steps; FD-Adam: 12 steps x 64 starts x 5 rows = 3,840 simulations):
+**MPR FC/FCD fit** (pooled `n_rep = 8`; ES: 10 gens x 48 candidates = 3,840 sims of 6,000 steps; FD-Adam: 10 steps x 10 starts x 5 + 10 final = 4,080 sims; truth `(5.0, -4.6)`):
 
-| Backend | Sim time ES (s) | Sims/s ES | Sims/s FD-Adam | ES wall (s) | Host FC/FCD stats (s) | ES best loss / theta |
-|---|---:|---:|---:|---:|---:|---|
-| `cpu` (C++ SIMD) | 74.8 | 41.1 | 41.4 | 86.1 | 11.2 | 0.088 / (4.71, -4.56) |
-| `cuda` | 2.34 | 1314 | 1263 | 12.8 | 10.4 | 0.088 / (4.71, -4.56) |
-| `vulkan` | 2.61 | 1177 | 1068 | 13.1 | 10.4 | 0.088 / (4.71, -4.56) |
-| `wgpu` | 3.19 | 964 | 750 | 13.9 | 10.7 | 0.088 / (4.71, -4.56) |
-| browser WebGPU vs WASM CPU (smaller CPU run) | 5.0 | 619 vs 28 (21.9x) | 689 | - | 18.1 | 0.088 / (4.71, -4.56) |
+| Backend (T4) | Sim time ES (s) | Sims/s ES | Sims/s FD-Adam | ES wall (s) | ES best loss / theta | FD-Adam best loss / theta |
+|---|---:|---:|---:|---:|---|---|
+| `cpu` (C++ SIMD) | 112.9 | 34.0 | 34.6 | 136.0 | `0.110` / `(5.034, -4.597)` | `0.108` / `(4.801, -4.589)` |
+| `cuda` | 2.90 | 1,324 | 1,225 | 16.8 | `0.110` / `(5.034, -4.597)` | `0.107` / `(4.801, -4.589)` |
+| `vulkan` | 3.50 | 1,097 | 1,041 | 19.6 | `0.110` / `(5.034, -4.597)` | `0.108` / `(4.801, -4.589)` |
+| `wgpu` | 6.53 | 588 | 592 | 23.0 | `0.110` / `(5.034, -4.597)` | `0.108` / `(4.801, -4.589)` |
+| browser WebGPU vs WASM CPU (`384` CPU sims) | 6.4 | 603 vs 20.5 (`29.5x`) | 623 | 35.2 (`28.8s` stats) | `0.110` / `(5.034, -4.597)` | `0.108` / `(4.801, -4.589)` |
 
-* Simulation alone is 23-32x faster than the CPU, but the end-to-end fit is only ~6.7x faster (CUDA) because FC/FCD statistics are computed on the host in numpy
-  (~10 s for every backend); moving them to the GPU is the obvious next step.
-* The truth is `(5.0, -4.6)`; the objective is rugged, so the budgets above reach loss 0.088 (ES) and 0.117 (FD-Adam, theta (5.70, -4.62)) rather than exactly the truth. The trajectories are
-  identical on all four native backends.
-* Parity after the full 200 + 200 iterations (float32 summation order differs per backend): max parameter difference vs numpy 0.112 (CUDA) / 0.119 (Vulkan, wgpu), accuracy within 1.6 points,
-  FC/FCD objective probe differs by at most 8.4e-3. Short runs are tight: 4 Adam iterations browser WebGPU vs CPU differ by 2.4e-7 (loss) / 7.9e-4 (weights);
-  tape autodiff vs finite differences, max relative error 1.7e-5.
-* The previously published sweep notebook was re-run in the same Chrome session ([benchmarks/colab_t4_results.json](benchmarks/colab_t4_results.json)); WebGPU timings vary run to run
-  (e.g. `MPR-StochFeat` B=512 was 9.64 M iter/s in the scaling table vs 3.65 M iter/s in the parity cell, since a single timed run includes first-use work).
-* Not benchmarked: HIP (no AMD hardware), Metal performance (the Metal tape parity tests pass on the `macos-15` CI runner), and a GPU implementation of the FC/FCD statistics.
+* Simulation alone is 17-39x faster on GPU than native CPU (and `29.5x` on Chrome WebGPU vs WASM CPU), while host numpy FC/FCD stats take `~14-17s` natively (`28.8s` in WASM numpy); moving FC/FCD stats to the GPU is the clear next step.
+* Both elitist ES (`theta = (5.034, -4.597)`, monotone `0.115 -> 0.110`) and FD-Adam (`theta = (4.801, -4.589)`, monotone `0.156 -> 0.108`) converge identically across all 5 backends (`cpu`, `cuda`, `vulkan`, `wgpu`, Chrome `webgpu`), with probe parity `1.86e-8` (CUDA), `7.23e-7` (Vulkan/wgpu), and `4.40e-5` (WebGPU). Note that on a row-normalized connectome `G` and `eta` trade off linearly along a narrow critical ridge `eta + c G ~ const`, so points along that ridge share the `~0.11` finite-sample loss floor.
+* Parity after the full 200 + 200 vsearch iterations (float32 summation order differs per backend): max parameter difference vs numpy `0.112` (CUDA) / `0.119` (Vulkan, wgpu), accuracy within 1.6 points. Short runs are tight: 4 Adam iterations browser WebGPU vs CPU differ by `2.38e-7` (loss) / `7.95e-4` (weights); tape autodiff vs finite differences, max relative error `1.69e-5`.
+* Not benchmarked: HIP (no AMD hardware), Metal throughput (all Metal sweep, tape, and fit parity tests pass on `macos-15` CI / Apple M1), and a GPU implementation of the FC/FCD statistics.
 
 ### Lines of code (hand-written only; generated SPIR-V/MSL headers, JSON, notebooks and docs excluded)
 
@@ -139,19 +133,19 @@ Produced by [tools/loc_report.py](tools/loc_report.py) ([benchmarks/loc_report.j
 
 | Group | Lines |
 |---|---:|
-| **Shared runtime** | **5,062** (51.4%) |
-| sweep core (planner/unpack, bindings, API, fit) | 2,134 |
+| **Shared runtime** | **5,105** (51.1%) |
+| sweep core (planner/unpack, bindings, API, fit) | 2,177 |
 | training core (op ABI, tape + autodiff, model, dispatch) | 775 |
 | kernels written once and reused (WGSL sweep + training for 4 backends, CUDA/HIP sweep + training, loader glue) | 2,153 |
-| **Per-backend runtime** | **4,782** (48.6%) |
+| **Per-backend runtime** | **4,894** (48.9%) |
 | cpu (C++ sweep reference 279 + numpy tape interpreter) | 483 |
 | browser WebGPU (pyjs + JS) | 726 |
 | native wgpu | 655 |
 | Vulkan (incl. 486 lines inline Vulkan ABI) | 1,549 |
-| Metal | 501 |
+| Metal | 613 |
 | CUDA | 474 |
 | HIP | 394 |
-| **Shared tests** (host, all-backend parity, tape autodiff, tape cross-backend) | 437 |
+| **Shared tests** (host, all-backend parity, tape autodiff, tape cross-backend, fit/gradient tests) | 782 |
 | **Harnesses/benchmarks** (Colab, browser) | 723 |
 
 Per-backend test code is ~0: backend-specific behaviour is covered by the parametrised parity tests. Adding the training workload grew the shared part

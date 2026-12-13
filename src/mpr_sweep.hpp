@@ -108,8 +108,8 @@ inline uint32_t next_pow2_u32(uint32_t v) {
 inline uint32_t align2(uint32_t w) { return (w + 1u) & ~1u; }
 
 // Noise stream key for sweep row `row`. Bit 63 of noise_seed requests common random
-// numbers: every row then shares one noise stream (key from row_seed_offset only),
-// which makes finite-difference gradients across candidate parameters well-posed.
+// numbers (rows share noise streams, optionally K replicate streams in bits 56..62), which
+// makes finite-difference gradients across candidate parameters well-posed.
 inline constexpr uint64_t kSharedNoiseBit = 1ull << 63;
 
 struct MprSweepInputs {
@@ -147,8 +147,15 @@ struct MprSweepInputs {
 };
 
 inline auto sweep_row_key(const MprSweepInputs &in, uint32_t row) {
-  const uint64_t seed = in.noise_seed & ~kSharedNoiseBit;
-  const uint64_t r = (in.noise_seed & kSharedNoiseBit) ? in.row_seed_offset : (in.row_seed_offset + row);
+  // bit 63: shared noise; bits 56..62: number of noise replicates K (0 or 1 = one shared stream).
+  // Shared mode maps global row g = row_seed_offset + row to replicate g % K, so candidates can
+  // be laid out as (candidate, replicate) pairs and every candidate sees the same K noise streams,
+  // independent of how the batch is split into sub-batches.
+  const bool shared = (in.noise_seed & kSharedNoiseBit) != 0u;
+  const uint64_t k = (in.noise_seed >> 56) & 0x7Fu;
+  const uint64_t seed = in.noise_seed & 0x00FFFFFFFFFFFFFFull;
+  const uint64_t g = in.row_seed_offset + row;
+  const uint64_t r = shared ? (g % (k == 0u ? 1u : k)) : g;
   return philox4x32_sweep_key(seed, r);
 }
 

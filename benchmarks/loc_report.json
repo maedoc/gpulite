@@ -1,11 +1,11 @@
 {
  "runtime_shared": {
   "sweep_core": {
-   "src/mpr_sweep.hpp (types, Philox, validate, GPU planner/unpack)": 881,
+   "src/mpr_sweep.hpp (types, Philox, validate, GPU planner/unpack)": 888,
    "src/gpu_common.hpp": 183,
    "src/nb_module.cpp": 441,
    "gpulite/__init__.py": 437,
-   "gpulite/fit.py (FC/FCD fit)": 192
+   "gpulite/fit.py (FC/FCD fit)": 228
   },
   "training_core": {
    "gpulite/dl/ops.py (op ABI)": 85,
@@ -20,7 +20,7 @@
    "CUDA/HIP training-tape kernels (src/cuda_hip_dl_kernels.hpp)": 234,
    "CUDA/HIP shared loader/dlopen glue (cuda_hip_runner.hpp)": 299
   },
-  "total": 5062
+  "total": 5105
  },
  "runtime_per_backend": {
   "cpu": {
@@ -51,9 +51,9 @@
   "metal": {
    "files": {
     "src/metal_runner.hpp": 43,
-    "src/metal_runner.mm": 458
+    "src/metal_runner.mm": 570
    },
-   "total": 501
+   "total": 613
   },
   "cuda": {
    "files": {
@@ -68,16 +68,17 @@
    "total": 394
   }
  },
- "runtime_per_backend_total": 4782,
- "runtime_total": 9844,
+ "runtime_per_backend_total": 4894,
+ "runtime_total": 9999,
  "tests_shared": {
   "files": {
    "tests/test_host_cpp.py": 136,
-   "tests/test_all_backends.py": 219,
+   "tests/test_all_backends.py": 372,
    "tests/test_dl_tape.py": 48,
-   "tests/test_dl_backends.py": 34
+   "tests/test_dl_backends.py": 68,
+   "tests/test_fit.py": 158
   },
-  "total": 437
+  "total": 782
  },
  "tests_harness": {
   "files": {
@@ -88,6 +89,6 @@
   },
   "total": 723
  },
- "shared_fraction_runtime": 0.5142218610321008,
+ "shared_fraction_runtime": 0.5105510551055106,
  "notes": "Excluded: generated src/gpulite_*_{spv,msl}*.hpp, benchmark JSON, notebooks, docs, CI/build files."
 }

@@ -71,10 +71,10 @@ def main():
     ap.add_argument("--n2", type=int, default=200)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--n-eval", type=int, default=512)
-    ap.add_argument("--gens", type=int, default=12)
-    ap.add_argument("--pop", type=int, default=256)
-    ap.add_argument("--steps", type=int, default=12)
-    ap.add_argument("--starts", type=int, default=64)
+    ap.add_argument("--gens", type=int, default=10)
+    ap.add_argument("--pop", type=int, default=48)
+    ap.add_argument("--steps", type=int, default=10)
+    ap.add_argument("--starts", type=int, default=10)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--skip-fit", action="store_true")
     ap.add_argument("--skip-vsearch", action="store_true")
@@ -89,7 +89,7 @@ def main():
                       "build_arch": gpulite.build_arch()},
               "devices": devs, "args": vars(args),
               "fit_problem": {"truth": problem.truth.tolist(), "n_steps": problem.n_steps,
-                              "target_mean_fc": problem.target_mean_fc},
+                              "n_rep": problem.n_rep, "target_mean_fc": problem.target_mean_fc},
               "vsearch": {}, "fit": {}, "parity": {}}
     vs_raw = {}
     for b in backends:

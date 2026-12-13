@@ -1,0 +1,806 @@
+{
+  "env": {
+    "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_count": 12,
+    "build_arch": "host",
+    "gpulite_version": "0.1.0"
+  },
+  "available_devices": [
+    {
+      "backend": "cpu",
+      "index": 0,
+      "id": "cpu:0",
+      "name": "cpu:host",
+      "is_hardware_gpu": false,
+      "supports_fp64": true
+    },
+    {
+      "backend": "cuda",
+      "index": 0,
+      "id": "cuda:0",
+      "name": "NVIDIA L4",
+      "is_hardware_gpu": true,
+      "supports_fp64": true,
+      "device_local_bytes": 23659151360,
+      "max_storage_binding_bytes": 23659151360,
+      "max_buffer_bytes": 23659151360,
+      "max_wg_x": 2147483647
+    },
+    {
+      "backend": "vulkan",
+      "index": 0,
+      "id": "vulkan:0",
+      "name": "NVIDIA L4",
+      "is_hardware_gpu": true,
+      "supports_fp64": false,
+      "device_local_bytes": 24152899584,
+      "max_storage_binding_bytes": 4294967295,
+      "max_buffer_bytes": 4292870144,
+      "max_wg_x": 65535
+    },
+    {
+      "backend": "wgpu",
+      "index": 0,
+      "id": "wgpu:0",
+      "name": "NVIDIA L4 (Vulkan)",
+      "is_hardware_gpu": true,
+      "supports_fp64": false,
+      "device_local_bytes": 268435456,
+      "max_storage_binding_bytes": 134217728,
+      "max_buffer_bytes": 268435456,
+      "max_wg_x": 65535,
+      "adapter_info": {
+        "vendor": "NVIDIA",
+        "architecture": "",
+        "device": "NVIDIA L4",
+        "description": "580.82.07",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 4318,
+        "device_id": 10168,
+        "adapter_type": "DiscreteGPU",
+        "backend_type": "Vulkan"
+      }
+    },
+    {
+      "backend": "wgpu",
+      "index": 1,
+      "id": "wgpu:1",
+      "name": "llvmpipe (LLVM 20.1.2, 256 bits) (OpenGL)",
+      "is_hardware_gpu": false,
+      "supports_fp64": false,
+      "device_local_bytes": 268435456,
+      "max_storage_binding_bytes": 134217728,
+      "max_buffer_bytes": 268435456,
+      "max_wg_x": 65535,
+      "adapter_info": {
+        "vendor": "",
+        "architecture": "",
+        "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "description": "4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 65541,
+        "device_id": 0,
+        "adapter_type": "CPU",
+        "backend_type": "OpenGL"
+      }
+    }
+  ],
+  "present_backends": [
+    "cpu",
+    "vulkan",
+    "wgpu",
+    "cuda"
+  ],
+  "unavailable_checks": {
+    "metal": "Native Metal backend is only available on macOS",
+    "hip": "HIP runtime or HIPRTC library unavailable"
+  },
+  "cold_init": {
+    "cpu": {
+      "first_call_wall_ms": 2.1283479998146504,
+      "init_compile_ms": 0.0,
+      "device_used": "cpu:host"
+    },
+    "vulkan": {
+      "first_call_wall_ms": 103.82319700011067,
+      "init_compile_ms": 98.23258799999999,
+      "device_used": "vulkan:NVIDIA L4"
+    },
+    "wgpu": {
+      "first_call_wall_ms": 978.1156520000422,
+      "init_compile_ms": 630.4876650001461,
+      "device_used": "wgpu:NVIDIA L4 (Vulkan)"
+    },
+    "cuda": {
+      "first_call_wall_ms": 334.21631400005936,
+      "init_compile_ms": 333.538621,
+      "device_used": "cuda:NVIDIA L4"
+    }
+  },
+  "parity": {
+    "det_64": {
+      "cpu": {
+        "max_trace_abs_diff": 0.0,
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327725859456e-06,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327725859456e-06,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "max_trace_abs_diff": 2.384185791015625e-07,
+        "max_feat_abs_diff": 7.305327716977672e-06,
+        "had_nonfinite": 0
+      }
+    },
+    "det_512": {
+      "cpu": {
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "max_feat_abs_diff": 3.8293996666993735e-05,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "max_feat_abs_diff": 3.8293996666993735e-05,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "max_feat_abs_diff": 3.829399754806673e-05,
+        "had_nonfinite": 0
+      }
+    },
+    "stoch_512": {
+      "cpu": {
+        "median_feat_abs_diff": 0.0,
+        "p999_feat_abs_diff": 0.0,
+        "max_feat_abs_diff": 0.0,
+        "had_nonfinite": 0
+      },
+      "vulkan": {
+        "median_feat_abs_diff": 8.371130970630247e-07,
+        "p999_feat_abs_diff": 0.003498892166354801,
+        "max_feat_abs_diff": 3.849628302328925,
+        "had_nonfinite": 0
+      },
+      "wgpu": {
+        "median_feat_abs_diff": 8.371130970630247e-07,
+        "p999_feat_abs_diff": 0.003498892166354801,
+        "max_feat_abs_diff": 3.849628302328925,
+        "had_nonfinite": 0
+      },
+      "cuda": {
+        "median_feat_abs_diff": 4.00155161894844e-07,
+        "p999_feat_abs_diff": 0.0012043570202295343,
+        "max_feat_abs_diff": 0.2929215248428485,
+        "had_nonfinite": 0
+      }
+    }
+  },
+  "benchmarks": [
+    {
+      "workload": "MPR-Raw",
+      "B": 16,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 11.120092000055593,
+          "min_wall_ms": 10.792945000048348,
+          "sweeps_per_s": 1438.8370168088547,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 5.094236999866553,
+          "min_wall_ms": 4.993384000044898,
+          "sweeps_per_s": 3140.804010574917,
+          "gpu_exec_map_ms": 4.695318,
+          "prepare_ms": 0.104881,
+          "unpack_ms": 0.168808,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 12.497377000045162,
+          "min_wall_ms": 12.412691000008635,
+          "sweeps_per_s": 1280.2686515692196,
+          "gpu_exec_map_ms": 9.990963000063857,
+          "prepare_ms": 0.154473999828042,
+          "unpack_ms": 0.1325489999999263,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 2.631962999885218,
+          "min_wall_ms": 2.603751000151533,
+          "sweeps_per_s": 6079.112814541,
+          "gpu_exec_map_ms": 2.29852,
+          "prepare_ms": 0.093127,
+          "unpack_ms": 0.18664699999999998,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 64,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 44.503785999950196,
+          "min_wall_ms": 44.14289100009228,
+          "sweeps_per_s": 1438.079897293943,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 7.779862999996112,
+          "min_wall_ms": 6.162230999962048,
+          "sweeps_per_s": 8226.365939867062,
+          "gpu_exec_map_ms": 5.073379,
+          "prepare_ms": 0.186887,
+          "unpack_ms": 2.335376,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 14.61067200011712,
+          "min_wall_ms": 14.441462999911892,
+          "sweeps_per_s": 4380.359780815487,
+          "gpu_exec_map_ms": 11.467904000028284,
+          "prepare_ms": 0.3020599999672413,
+          "unpack_ms": 0.5655649999880552,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 4.258891000063159,
+          "min_wall_ms": 4.124284999988959,
+          "sweeps_per_s": 15027.386237180264,
+          "gpu_exec_map_ms": 3.0351369999999998,
+          "prepare_ms": 0.18106,
+          "unpack_ms": 1.029283,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 256,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 180.26979800015397,
+          "min_wall_ms": 178.43323399984,
+          "sweeps_per_s": 1420.0936753686346,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 18.691399999852365,
+          "min_wall_ms": 13.17750199996226,
+          "sweeps_per_s": 13696.138331105323,
+          "gpu_exec_map_ms": 7.697385000000001,
+          "prepare_ms": 0.782609,
+          "unpack_ms": 9.791624,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 26.88540600001943,
+          "min_wall_ms": 26.64922300004946,
+          "sweeps_per_s": 9521.894517784667,
+          "gpu_exec_map_ms": 19.42251600007694,
+          "prepare_ms": 1.145600999961971,
+          "unpack_ms": 3.8401439999233844,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 12.885843000049135,
+          "min_wall_ms": 12.814139000056457,
+          "sweeps_per_s": 19866.763858524726,
+          "gpu_exec_map_ms": 7.177359,
+          "prepare_ms": 0.811661,
+          "unpack_ms": 4.568709,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 512,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 368.0286679998517,
+          "min_wall_ms": 366.59197599988147,
+          "sweeps_per_s": 1391.195970636196,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 34.535621000031824,
+          "min_wall_ms": 23.76033899986396,
+          "sweeps_per_s": 14825.272723473778,
+          "gpu_exec_map_ms": 11.622219,
+          "prepare_ms": 2.167353,
+          "unpack_ms": 20.152503,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 57.31443100012257,
+          "min_wall_ms": 56.66605999999774,
+          "sweeps_per_s": 8933.177754114056,
+          "gpu_exec_map_ms": 38.75926099976823,
+          "prepare_ms": 2.2325509999063797,
+          "unpack_ms": 7.230507000031139,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 36.201243000050454,
+          "min_wall_ms": 25.511660999882224,
+          "sweeps_per_s": 14143.160774874123,
+          "gpu_exec_map_ms": 13.481641000000002,
+          "prepare_ms": 2.1781800000000002,
+          "unpack_ms": 20.129497999999998,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 1024,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 720.9709650001059,
+          "min_wall_ms": 719.3092510001406,
+          "sweeps_per_s": 1420.3068496660605,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 67.51743699987856,
+          "min_wall_ms": 67.34913199989023,
+          "sweeps_per_s": 15166.4524825171,
+          "gpu_exec_map_ms": 21.257834,
+          "prepare_ms": 4.544402000000001,
+          "unpack_ms": 40.677662000000005,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 127.59725999990223,
+          "min_wall_ms": 127.20081500015112,
+          "sweeps_per_s": 8025.250698963164,
+          "gpu_exec_map_ms": 88.03976500007593,
+          "prepare_ms": 4.318899000281817,
+          "unpack_ms": 13.303740000083053,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 73.57440400005544,
+          "min_wall_ms": 73.29571599984774,
+          "sweeps_per_s": 13917.883724878402,
+          "gpu_exec_map_ms": 27.788558000000002,
+          "prepare_ms": 4.486269999999999,
+          "unpack_ms": 40.415938999999995,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-Raw",
+      "B": 2048,
+      "n_steps": 400,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 1452.8198335000297,
+          "min_wall_ms": 1443.815215000086,
+          "sweeps_per_s": 1409.6723852303865,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 135.24964399994133,
+          "min_wall_ms": 134.52152400009254,
+          "sweeps_per_s": 15142.368877517256,
+          "gpu_exec_map_ms": 42.499242,
+          "prepare_ms": 8.913235,
+          "unpack_ms": 82.114062,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 247.54115700011425,
+          "min_wall_ms": 244.72118699986822,
+          "sweeps_per_s": 8273.37168824437,
+          "gpu_exec_map_ms": 171.09220599968467,
+          "prepare_ms": 8.620520999784276,
+          "unpack_ms": 26.94985700009056,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 148.52937299997393,
+          "min_wall_ms": 148.34200299992517,
+          "sweeps_per_s": 13788.518450154364,
+          "gpu_exec_map_ms": 56.706671,
+          "prepare_ms": 9.02974,
+          "unpack_ms": 81.178679,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 16,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 71.80907299994033,
+          "min_wall_ms": 71.79298599999129,
+          "sweeps_per_s": 222.8130698750741,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 13.899412000000666,
+          "min_wall_ms": 13.88150200000382,
+          "sweeps_per_s": 1151.1278318823295,
+          "gpu_exec_map_ms": 13.594971000000001,
+          "prepare_ms": 0.149775,
+          "unpack_ms": 0.016458999999999998,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 23.439960999894538,
+          "min_wall_ms": 23.419246000003113,
+          "sweeps_per_s": 682.5949923752854,
+          "gpu_exec_map_ms": 20.95172500003173,
+          "prepare_ms": 0.22786299996369053,
+          "unpack_ms": 0.0381110000944318,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 6.6810570001507585,
+          "min_wall_ms": 6.659199999830889,
+          "sweeps_per_s": 2394.8306382716028,
+          "gpu_exec_map_ms": 6.446301,
+          "prepare_ms": 0.140646,
+          "unpack_ms": 0.031984,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 16,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 64,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 289.85621900005754,
+          "min_wall_ms": 287.6017399999,
+          "sweeps_per_s": 220.79912661797087,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 14.310158000171214,
+          "min_wall_ms": 14.305639999975028,
+          "sweeps_per_s": 4472.3475449561265,
+          "gpu_exec_map_ms": 13.859278,
+          "prepare_ms": 0.239719,
+          "unpack_ms": 0.057453,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 23.802238000143916,
+          "min_wall_ms": 23.710679000032542,
+          "sweeps_per_s": 2688.8227905129356,
+          "gpu_exec_map_ms": 21.168127000009918,
+          "prepare_ms": 0.34690000006776245,
+          "unpack_ms": 0.07925299996713875,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 7.264915000178007,
+          "min_wall_ms": 7.22998500009453,
+          "sweeps_per_s": 8809.463014836629,
+          "gpu_exec_map_ms": 6.864567,
+          "prepare_ms": 0.231331,
+          "unpack_ms": 0.07368300000000001,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 64,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 256,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 1165.560929000094,
+          "min_wall_ms": 1149.8767380001027,
+          "sweeps_per_s": 219.63673766897463,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 19.845083000063823,
+          "min_wall_ms": 19.782243999998173,
+          "sweeps_per_s": 12899.920851889441,
+          "gpu_exec_map_ms": 18.469156,
+          "prepare_ms": 0.793655,
+          "unpack_ms": 0.300418,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 28.71117399990908,
+          "min_wall_ms": 28.503820000196356,
+          "sweeps_per_s": 8916.389138278033,
+          "gpu_exec_map_ms": 25.121820999856936,
+          "prepare_ms": 1.1205089999748452,
+          "unpack_ms": 0.2427629999601777,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 11.870690000023387,
+          "min_wall_ms": 11.814182000080109,
+          "sweeps_per_s": 21565.72195883269,
+          "gpu_exec_map_ms": 10.576054,
+          "prepare_ms": 0.775992,
+          "unpack_ms": 0.315992,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 512,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 2273.6507870001788,
+          "min_wall_ms": 2264.019241999904,
+          "sweeps_per_s": 225.18849549254008,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 29.88492999998016,
+          "min_wall_ms": 29.83981100010169,
+          "sweeps_per_s": 17132.380768512423,
+          "gpu_exec_map_ms": 26.601585,
+          "prepare_ms": 2.128885,
+          "unpack_ms": 0.650096,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 55.62241300003734,
+          "min_wall_ms": 55.362306000006356,
+          "sweeps_per_s": 9204.922483310032,
+          "gpu_exec_map_ms": 50.134595000145055,
+          "prepare_ms": 2.060650999965219,
+          "unpack_ms": 0.5420129998583434,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 22.910102999958326,
+          "min_wall_ms": 22.81523300007393,
+          "sweeps_per_s": 22348.219036855982,
+          "gpu_exec_map_ms": 19.926249,
+          "prepare_ms": 1.9615729999999998,
+          "unpack_ms": 0.642721,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 512,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 1024,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 4601.52197299999,
+          "min_wall_ms": 4594.378769000059,
+          "sweeps_per_s": 222.5350668775351,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 55.00251099988418,
+          "min_wall_ms": 54.35361800005012,
+          "sweeps_per_s": 18617.331852397725,
+          "gpu_exec_map_ms": 48.087293,
+          "prepare_ms": 4.598447999999999,
+          "unpack_ms": 1.3835849999999998,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 108.94765100010773,
+          "min_wall_ms": 108.39517199997317,
+          "sweeps_per_s": 9399.009438018884,
+          "gpu_exec_map_ms": 100.07849400039959,
+          "prepare_ms": 4.067193000309999,
+          "unpack_ms": 1.0552400001415663,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 48.17577800008621,
+          "min_wall_ms": 48.1519479999406,
+          "sweeps_per_s": 21255.494825598198,
+          "gpu_exec_map_ms": 41.467714,
+          "prepare_ms": 4.551294,
+          "unpack_ms": 1.3740219999999999,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 1024,
+          "had_nonfinite": 0
+        }
+      }
+    },
+    {
+      "workload": "MPR-StochFeat",
+      "B": 2048,
+      "n_steps": 1000,
+      "backends": {
+        "cpu": {
+          "median_wall_ms": 9156.256584999937,
+          "min_wall_ms": 9140.396009999904,
+          "sweeps_per_s": 223.67219408803996,
+          "gpu_exec_map_ms": 0.0,
+          "prepare_ms": 0.0,
+          "unpack_ms": 0.0,
+          "device_used": "cpu:host",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "vulkan": {
+          "median_wall_ms": 118.50593000008303,
+          "min_wall_ms": 118.41933799996696,
+          "sweeps_per_s": 17281.835600957398,
+          "gpu_exec_map_ms": 104.646587,
+          "prepare_ms": 9.425854,
+          "unpack_ms": 2.772989,
+          "device_used": "vulkan:NVIDIA L4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        },
+        "wgpu": {
+          "median_wall_ms": 216.1745390001215,
+          "min_wall_ms": 215.76615100002527,
+          "sweeps_per_s": 9473.826147485615,
+          "gpu_exec_map_ms": 201.09249300003285,
+          "prepare_ms": 8.26291999987916,
+          "unpack_ms": 2.0456879997254873,
+          "device_used": "wgpu:NVIDIA L4 (Vulkan)",
+          "gpu_batch_size": 256,
+          "had_nonfinite": 0
+        },
+        "cuda": {
+          "median_wall_ms": 107.60489500012227,
+          "min_wall_ms": 106.5200409998397,
+          "sweeps_per_s": 19032.591407646214,
+          "gpu_exec_map_ms": 93.25447000000001,
+          "prepare_ms": 9.748321,
+          "unpack_ms": 2.813634,
+          "device_used": "cuda:NVIDIA L4",
+          "gpu_batch_size": 2048,
+          "had_nonfinite": 0
+        }
+      }
+    }
+  ]
+}

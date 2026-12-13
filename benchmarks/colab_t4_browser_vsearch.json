@@ -27,8 +27,8 @@
   },
   "vsearch": {
     "webgpu": {
-      "wall_s": 6.649699999999999,
-      "iters_per_s": 60.153089613065255,
+      "wall_s": 5.946300000000001,
+      "iters_per_s": 67.26872172611539,
       "eval": {
         "acc": 0.44140625,
         "acc_feature": 0.5074074074074074,
@@ -446,8 +446,8 @@
       ]
     },
     "cpu": {
-      "wall_s": 2.8308,
-      "iters_per_s": 21.1954217888936,
+      "wall_s": 3.1479,
+      "iters_per_s": 19.06032593157343,
       "eval": {
         "acc": 0.34375,
         "acc_feature": 0.45588235294117646,
@@ -456,7 +456,7 @@
         "chance": 0.058823529411764705
       }
     },
-    "speedup_iters_per_s": 2.8380227679444183
+    "speedup_iters_per_s": 3.529253485360644
   },
   "browser_gpu_probe": {
     "ok": true,
@@ -474,7 +474,7 @@
     "[warning] Unsatisfied version 7.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/services (required ^7.6.6)",
     "[warning] Unsatisfied version 4.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/settingregistry (required ^4.6.6)",
     "[warning] Disabling terminals plugin because they are not available on the server",
-    "[warning] Trying to send message on removed socket for kernel 7c7f1aa4-059a-4076-83f2-0d290e0534d2",
-    "[warning] Trying to send message on removed socket for kernel 7c7f1aa4-059a-4076-83f2-0d290e0534d2"
+    "[warning] Trying to send message on removed socket for kernel 19629c98-7d24-4f04-abf0-7a72e6bac5d1",
+    "[warning] Trying to send message on removed socket for kernel 19629c98-7d24-4f04-abf0-7a72e6bac5d1"
   ]
 }

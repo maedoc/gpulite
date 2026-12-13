@@ -69,7 +69,7 @@ def main() -> int:
         "cuda": {"src/cuda_hip_runner.hpp cuda_rt": cuda_rt},
         "hip": {"src/cuda_hip_runner.hpp hip_rt": hip_rt},
     }
-    tests_shared = {p: n(p) for p in ("tests/test_host_cpp.py", "tests/test_all_backends.py", "tests/test_dl_tape.py", "tests/test_dl_backends.py")}
+    tests_shared = {p: n(p) for p in ("tests/test_host_cpp.py", "tests/test_all_backends.py", "tests/test_dl_tape.py", "tests/test_dl_backends.py", "tests/test_fit.py")}
     tests_harness = {p: n(p) for p in ("tests/colab_bench_all.py", "tests/colab_bench_usecases.py", "tests/colab_run_lite_bench.py", "tests/colab_setup.py")}
 
     def tot(d):
