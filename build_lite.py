@@ -150,8 +150,86 @@ def stage_contents() -> Path:
     return contents
 
 
+def _patch_coi(out_dir: Path) -> None:
+    """Enable crossOriginIsolated (SharedArrayBuffer + Atomics.wait) via JupyterLite's service-worker.js."""
+    sw_path = out_dir / "service-worker.js"
+    if sw_path.is_file():
+        sw = sw_path.read_text(encoding="utf-8")
+        marker = "/* gpulite-coi */"
+        if marker not in sw:
+            coi_fn = (
+                f"{marker}function _gpuliteCoi(r){{"
+                "if(!r||r.status===0||(r.status>=300&&r.status<400))return r;"
+                "const h=new Headers(r.headers);"
+                'h.set("Cross-Origin-Opener-Policy","same-origin");'
+                'h.set("Cross-Origin-Embedder-Policy","require-corp");'
+                'h.set("Cross-Origin-Resource-Policy","cross-origin");'
+                "return new Response(r.body,{status:r.status,statusText:r.statusText,headers:h});}"
+            )
+            needle = "n=maybeFromCache(e)"
+            if needle not in sw:
+                raise RuntimeError("Unexpected service-worker.js format; cannot inject COI headers")
+            sw = sw.replace(needle, "n=maybeFromCache(e).then(_gpuliteCoi)", 1) + "\n" + coi_fn + "\n"
+            sw_path.write_text(sw, encoding="utf-8")
+            print(f"Patched COOP/COEP headers in {sw_path}", flush=True)
+
+    reload_snippet = (
+        "<script>/* gpulite-coi */"
+        "(function(){"
+        'if(window.crossOriginIsolated||!("serviceWorker" in navigator))return;'
+        "function r(){if(!window.crossOriginIsolated&&!sessionStorage.getItem('gpulite_coi_reloaded')){"
+        "sessionStorage.setItem('gpulite_coi_reloaded','1');window.location.reload();}}"
+        "if(navigator.serviceWorker.controller){r();return;}"
+        "navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});"
+        "})();</script>"
+    )
+    for rel in ("index.html", "lab/index.html", "notebooks/index.html", "repl/index.html"):
+        hp = out_dir / rel
+        if hp.is_file():
+            txt = hp.read_text(encoding="utf-8")
+            if "/* gpulite-coi */" not in txt and "<head>" in txt:
+                hp.write_text(txt.replace("<head>", "<head>\n    " + reload_snippet, 1), encoding="utf-8")
+                print(f"Injected COI bootstrap into {hp}", flush=True)
+
+
+def _emit_sync_worker(out_dir: Path) -> None:
+    """Emit standalone sync WebGPU helper worker and pre-spawn it at xpython.js boot."""
+    import ast
+
+    src = (ROOT / "gpulite" / "webgpu_runner.py").read_text(encoding="utf-8")
+    mod = ast.parse(src)
+    vals = {
+        n.targets[0].id: ast.literal_eval(n.value)
+        for n in mod.body
+        if isinstance(n, ast.Assign)
+        and len(n.targets) == 1
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id in ("_RUNNER_JS", "_SYNC_WORKER_BODY_JS")
+    }
+    worker_js = vals["_SYNC_WORKER_BODY_JS"].replace("__RUNNER_JS_JSON__", json.dumps(vals["_RUNNER_JS"]))
+    worker_path = out_dir / "gpulite-sync-worker.js"
+    worker_path.write_text(worker_js, encoding="utf-8")
+    print(f"Wrote {worker_path} ({len(worker_js)} bytes)", flush=True)
+
+    # Pre-spawn at xpython.js boot so the nested worker is already ready before Cell 1 runs.
+    prespawn = (
+        "/* gpulite-sync-worker */"
+        'if(typeof SharedArrayBuffer!=="undefined"&&typeof Worker!=="undefined"&&'
+        'typeof self!=="undefined"&&typeof self.document==="undefined"&&!globalThis.__gpuliteSyncWorker){'
+        'try{const _b=self.location.href.replace(/\\/(extensions|xeus|build)\\/.*$/,"/");'
+        'globalThis.__gpuliteSyncWorker=new Worker(_b+"gpulite-sync-worker.js");}catch(_e){}}\n'
+    )
+    for js_file in out_dir.rglob("xpython.js"):
+        txt = js_file.read_text(encoding="utf-8")
+        if "/* gpulite-sync-worker */" not in txt:
+            js_file.write_text(prespawn + txt, encoding="utf-8")
+            print(f"Injected sync WebGPU worker pre-spawn into {js_file}", flush=True)
+
+
 def patch_and_verify(out_dir: Path) -> None:
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
+    _patch_coi(out_dir)
+    _emit_sync_worker(out_dir)
     for js_file in list(out_dir.rglob("xpython.js")) + list(out_dir.rglob("pyjs_runtime_browser.js")):
         txt = js_file.read_text(encoding="utf-8")
         if 'return"local"' in txt:

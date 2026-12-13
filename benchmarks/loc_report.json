@@ -4,14 +4,14 @@
    "src/mpr_sweep.hpp (types, Philox, validate, GPU planner/unpack)": 888,
    "src/gpu_common.hpp": 183,
    "src/nb_module.cpp": 441,
-   "gpulite/__init__.py": 437,
+   "gpulite/__init__.py": 464,
    "gpulite/fit.py (FC/FCD fit)": 228
   },
   "training_core": {
    "gpulite/dl/ops.py (op ABI)": 85,
    "gpulite/dl/tape.py (tape builder + autodiff)": 345,
    "gpulite/dl/vsearch.py (reduced two-stage model)": 277,
-   "gpulite/dl/backends.py (dispatch)": 68
+   "gpulite/dl/backends.py (dispatch)": 71
   },
   "kernels": {
    "WGSL sweep kernels (WebGPU+wgpu+Vulkan+Metal)": 807,
@@ -20,7 +20,7 @@
    "CUDA/HIP training-tape kernels (src/cuda_hip_dl_kernels.hpp)": 234,
    "CUDA/HIP shared loader/dlopen glue (cuda_hip_runner.hpp)": 299
   },
-  "total": 5105
+  "total": 5135
  },
  "runtime_per_backend": {
   "cpu": {
@@ -32,9 +32,9 @@
   },
   "webgpu (browser, pyjs+JS)": {
    "files": {
-    "gpulite/webgpu_runner.py": 726
+    "gpulite/webgpu_runner.py": 1214
    },
-   "total": 726
+   "total": 1214
   },
   "wgpu (native wgpu-py)": {
    "files": {
@@ -68,8 +68,8 @@
    "total": 394
   }
  },
- "runtime_per_backend_total": 4894,
- "runtime_total": 9999,
+ "runtime_per_backend_total": 5382,
+ "runtime_total": 10517,
  "tests_shared": {
   "files": {
    "tests/test_host_cpp.py": 136,
@@ -89,6 +89,6 @@
   },
   "total": 723
  },
- "shared_fraction_runtime": 0.5105510551055106,
+ "shared_fraction_runtime": 0.48825710754017304,
  "notes": "Excluded: generated src/gpulite_*_{spv,msl}*.hpp, benchmark JSON, notebooks, docs, CI/build files."
 }

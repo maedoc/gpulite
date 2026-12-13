@@ -316,6 +316,26 @@ def available_devices() -> list[dict[str, Any]]:
         }
     ]
     if _sys.platform == "emscripten":
+        try:
+            from .webgpu_runner import webgpu_device_info_sync
+
+            info = webgpu_device_info_sync()
+            if info.get("available"):
+                ad = info.get("adapter") or {}
+                devs.append(
+                    {
+                        "backend": "webgpu",
+                        "index": 0,
+                        "id": "webgpu:0",
+                        "name": f"webgpu:{ad.get('vendor', '') or ad.get('device', 'gpu')}",
+                        "is_hardware_gpu": not bool(ad.get("isFallbackAdapter", False)),
+                        "supports_fp64": False,
+                        "adapter": ad,
+                        "limits": info.get("limits", {}),
+                    }
+                )
+        except Exception:
+            pass
         return devs
     devs.extend(dict(d) for d in _gpulite_cpp.available_native_devices())
     try:
@@ -367,10 +387,17 @@ def sweep_sync(
         return sweep_hip(spec, device_index=device_index)
     if device in ("wgpu", "webgpu"):
         if _sys.platform == "emscripten":
-            raise RuntimeError("Synchronous WebGPU sweep is unavailable in browser WASM; await sweep()")
+            from .webgpu_runner import sweep_webgpu_sync
+
+            return sweep_webgpu_sync(spec)
         return sweep_wgpu_native(spec, device_index=device_index)
     if device == "auto":
         if _sys.platform == "emscripten":
+            from .webgpu_runner import sweep_webgpu_sync, webgpu_device_info_sync
+
+            info = webgpu_device_info_sync()
+            if info.get("available") and not bool((info.get("adapter") or {}).get("isFallbackAdapter", False)):
+                return sweep_webgpu_sync(spec)
             return sweep_cpu(spec)
         devs = available_devices()
         for pref in ("metal", "cuda", "hip", "vulkan", "wgpu"):

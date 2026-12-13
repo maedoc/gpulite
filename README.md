@@ -5,7 +5,7 @@ Portable C++17 / WGSL proof-of-concept porting [The Virtual Brain (TVB)](https:/
 **Live JupyterLite Notebook (GitHub Pages):**
 `https://maedoc.github.io/gpulite/lab/index.html?path=mpr_cpu_vs_webgpu.ipynb`
 
-> Open in a WebGPU-enabled browser (Chrome / Edge / Chromium) and run all cells (`Run -> Run All Cells`). Outside the browser, `gpulite.sweep_sync(spec, device="auto")` picks the first available hardware GPU (`metal` -> `cuda` -> `hip` -> `vulkan` -> `wgpu`) or falls back to C++17 SIMD CPU.
+> Open in a WebGPU-enabled browser (Chrome / Edge / Chromium) and run all cells (`Run -> Run All Cells`). Both natively and inside JupyterLite, `gpulite.sweep_sync(spec, device="auto")` runs **synchronously with zero `await`s**: picking the first hardware GPU (`metal` -> `cuda` -> `hip` -> `vulkan` -> `wgpu` natively, or browser `webgpu` via a boot-time helper WebWorker + `Atomics.wait` enabled by COOP/COEP headers injected in `service-worker.js`) and falling back to C++17 SIMD / WASM-SIMD128 CPU.
 
 ---
 
@@ -133,13 +133,13 @@ Produced by [tools/loc_report.py](tools/loc_report.py) ([benchmarks/loc_report.j
 
 | Group | Lines |
 |---|---:|
-| **Shared runtime** | **5,105** (51.1%) |
-| sweep core (planner/unpack, bindings, API, fit) | 2,177 |
-| training core (op ABI, tape + autodiff, model, dispatch) | 775 |
+| **Shared runtime** | **5,135** (48.8%) |
+| sweep core (planner/unpack, bindings, API, fit) | 2,204 |
+| training core (op ABI, tape + autodiff, model, dispatch) | 778 |
 | kernels written once and reused (WGSL sweep + training for 4 backends, CUDA/HIP sweep + training, loader glue) | 2,153 |
-| **Per-backend runtime** | **4,894** (48.9%) |
+| **Per-backend runtime** | **5,382** (51.2%) |
 | cpu (C++ sweep reference 279 + numpy tape interpreter) | 483 |
-| browser WebGPU (pyjs + JS) | 726 |
+| browser WebGPU (pyjs + JS, async + sync worker bridge) | 1,214 |
 | native wgpu | 655 |
 | Vulkan (incl. 486 lines inline Vulkan ABI) | 1,549 |
 | Metal | 613 |

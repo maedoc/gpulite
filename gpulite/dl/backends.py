@@ -49,6 +49,9 @@ def run_tape(tape, backend: str = "cpu", device_index: int = -1):
     elif backend == "wgpu":
         from gpulite.wgpu_native_runner import run_tape_wgpu
         res = run_tape_wgpu(tape_arrays(tape), device_index)
+    elif backend == "webgpu":
+        from gpulite.webgpu_runner import run_tape_webgpu_sync
+        res = run_tape_webgpu_sync(tape_arrays(tape))
     else:
         raise ValueError(f"Unknown tape backend {backend!r}")
     res["wall_s"] = time.perf_counter() - t0

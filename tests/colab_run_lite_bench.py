@@ -113,7 +113,7 @@ def main() -> int:
             print("Opening JupyterLite Lab...", flush=True)
             page.goto(f"{base_url}/lab/index.html", wait_until="domcontentloaded", timeout=60000)
 
-            page.wait_for_function("() => Boolean(window.jupyterapp && window.jupyterapp.restored)", timeout=90000)
+            page.wait_for_function("() => Boolean(window.crossOriginIsolated && window.jupyterapp && window.jupyterapp.restored)", timeout=90000)
             page.evaluate("() => window.jupyterapp.restored")
 
             gpu_probe = page.evaluate(

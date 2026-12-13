@@ -418,6 +418,494 @@ return globalThis.__gpuliteWebGPURunner;
 """
 
 
+_SYNC_WORKER_BODY_JS = r"""
+"use strict";
+const runner = (new Function(__RUNNER_JS_JSON__))();
+const enc = new TextEncoder();
+function reply(ctrlSab, metaSab, status, obj) {
+  const ctrl = new Int32Array(ctrlSab);
+  const meta = new Uint8Array(metaSab);
+  const bytes = enc.encode(JSON.stringify(obj));
+  const n = Math.min(bytes.length, meta.length);
+  meta.set(bytes.subarray(0, n), 0);
+  Atomics.store(ctrl, 1, n);
+  Atomics.store(ctrl, 0, status);
+  Atomics.notify(ctrl, 0, 1);
+}
+self.onmessage = async (ev) => {
+  const m = ev.data;
+  try {
+    if (m.op === "init") {
+      const info = await runner.ensureReady(m.shaderSources);
+      reply(m.ctrlSab, m.metaSab, 1, info);
+    } else if (m.op === "ensureDl") {
+      await runner.ensureDl(m.dlSources);
+      reply(m.ctrlSab, m.metaSab, 1, { ok: true });
+    } else if (m.op === "runBatch") {
+      runner.setProgram(m.program);
+      try {
+        runner.uploadInputs(
+          new Uint32Array(m.staticBuf),
+          new Uint32Array(m.simInitBuf),
+          new Uint32Array(m.uboBuf),
+          m.simTotal,
+          m.mfTotal,
+          m.outTotal,
+          m.flagsTotal,
+          m.maxPcWords
+        );
+        const nChunks = m.chunkMetas.length;
+        for (let i = 0; i < nChunks; i++) {
+          runner.uploadChunk(
+            new Uint32Array(m.chunkMetas[i]),
+            new Uint32Array(m.chunkPcs[i])
+          );
+          await runner.dispatchChunk(
+            i === nChunks - 1,
+            m.outTotal,
+            m.flagsTotal,
+            m.syncPerChunk
+          );
+        }
+        const outView = new Uint32Array(m.outSab, 0, m.outTotal);
+        const flagsView = new Uint32Array(m.outSab, m.outTotal * 4, m.flagsTotal);
+        runner.readMappedAndUnmap(outView, flagsView, m.outTotal, m.flagsTotal);
+      } finally {
+        runner.setProgram("sweep");
+      }
+      reply(m.ctrlSab, m.metaSab, 1, { ok: true });
+    } else {
+      throw new Error("Unknown sync WebGPU worker op: " + m.op);
+    }
+  } catch (err) {
+    const msg = err && err.stack ? String(err.stack) : String(err);
+    reply(m.ctrlSab, m.metaSab, -1, { error: msg });
+  }
+};
+"""
+
+
+def render_sync_worker_js() -> str:
+    """Render standalone JS for pre-spawning the sync WebGPU helper worker at kernel boot."""
+    import json as _json
+
+    return _SYNC_WORKER_BODY_JS.replace("__RUNNER_JS_JSON__", _json.dumps(_RUNNER_JS))
+
+
+_SYNC_BRIDGE_JS = r"""
+if (!globalThis.__gpuliteSyncWebGPUBridge) {
+  const WORKER_SRC = __WORKER_SRC_JSON__;
+
+  class GpuliteSyncWebGPUBridge {
+    constructor() {
+      this.worker = null;
+      this.ready = false;
+      this.dlReady = false;
+      this.cachedInfo = null;
+      this.ctrlSab = null;
+      this.metaSab = null;
+      this.outSab = null;
+      this.dec = new TextDecoder();
+      this._pendingMetas = [];
+      this._pendingPcs = [];
+    }
+
+    beginChunks() {
+      this._pendingMetas = [];
+      this._pendingPcs = [];
+    }
+
+    pushChunk(metaArr, pcArr) {
+      this._pendingMetas.push(this._copyBuf(metaArr));
+      this._pendingPcs.push(this._copyBuf(pcArr));
+    }
+
+    canSync() {
+      return (
+        typeof SharedArrayBuffer !== "undefined" &&
+        typeof Atomics !== "undefined" &&
+        typeof Atomics.wait === "function" &&
+        typeof Worker !== "undefined" &&
+        typeof URL !== "undefined" &&
+        typeof URL.createObjectURL === "function" &&
+        typeof self !== "undefined" &&
+        typeof self.document === "undefined"
+      );
+    }
+
+    _ensureWorker() {
+      if (this.worker) return;
+      if (!this.canSync()) {
+        throw new Error(
+          "Sync WebGPU requires crossOriginIsolated Worker context (SharedArrayBuffer + Atomics.wait)"
+        );
+      }
+      this.ctrlSab = new SharedArrayBuffer(64);
+      this.metaSab = new SharedArrayBuffer(65536);
+      this.outSab = new SharedArrayBuffer(4096);
+      if (globalThis.__gpuliteSyncWorker) {
+        this.worker = globalThis.__gpuliteSyncWorker;
+      } else {
+        const blob = new Blob([WORKER_SRC], { type: "application/javascript" });
+        const url = URL.createObjectURL(blob);
+        this.worker = new Worker(url);
+      }
+      this.worker.onerror = (ev) => {
+        const ctrl = new Int32Array(this.ctrlSab);
+        const meta = new Uint8Array(this.metaSab);
+        const bytes = new TextEncoder().encode(
+          JSON.stringify({ error: "WebGPU worker error: " + (ev && ev.message ? ev.message : String(ev)) })
+        );
+        meta.set(bytes.subarray(0, Math.min(bytes.length, meta.length)), 0);
+        Atomics.store(ctrl, 1, Math.min(bytes.length, meta.length));
+        Atomics.store(ctrl, 0, -1);
+        Atomics.notify(ctrl, 0, 1);
+      };
+    }
+
+    _rpc(msg, transfers, timeoutMs = 120000) {
+      this._ensureWorker();
+      const ctrl = new Int32Array(this.ctrlSab);
+      Atomics.store(ctrl, 0, 0);
+      Atomics.store(ctrl, 1, 0);
+      msg.ctrlSab = this.ctrlSab;
+      msg.metaSab = this.metaSab;
+      this.worker.postMessage(msg, transfers || []);
+      const res = Atomics.wait(ctrl, 0, 0, timeoutMs);
+      if (res === "timed-out") {
+        throw new Error("Sync WebGPU worker timed out after " + timeoutMs + " ms");
+      }
+      const status = Atomics.load(ctrl, 0);
+      const n = Atomics.load(ctrl, 1);
+      const copy = new Uint8Array(n);
+      copy.set(new Uint8Array(this.metaSab, 0, n));
+      const payload = n > 0 ? JSON.parse(this.dec.decode(copy)) : {};
+      if (status !== 1) {
+        throw new Error(payload.error || "Sync WebGPU worker call failed");
+      }
+      return payload;
+    }
+
+    _copyBuf(arr) {
+      const view = new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >>> 2);
+      const out = new Uint32Array(view.length);
+      out.set(view);
+      return out.buffer;
+    }
+
+    ensureReadySync(shaderSources) {
+      if (this.ready && this.cachedInfo) return this.cachedInfo;
+      const info = this._rpc({ op: "init", shaderSources: Array.from(shaderSources) });
+      this.ready = true;
+      this.cachedInfo = info;
+      return info;
+    }
+
+    ensureDlSync(dlSources) {
+      if (this.dlReady) return;
+      this._rpc({ op: "ensureDl", dlSources: Array.from(dlSources) });
+      this.dlReady = true;
+    }
+
+    runBatchSync(
+      program,
+      staticArr,
+      simInitArr,
+      uboArr,
+      simTotal,
+      mfTotal,
+      outTotal,
+      flagsTotal,
+      maxPcWords,
+      syncPerChunk,
+      outDstArr,
+      flagsDstArr
+    ) {
+      const needBytes = Math.max(4096, (outTotal + flagsTotal) * 4);
+      if (!this.outSab || this.outSab.byteLength < needBytes) {
+        this.outSab = new SharedArrayBuffer(Math.max(needBytes, Math.ceil(needBytes * 1.25)));
+      }
+      const staticBuf = this._copyBuf(staticArr);
+      const simInitBuf = this._copyBuf(simInitArr);
+      const uboBuf = this._copyBuf(uboArr);
+      const chunkMetas = this._pendingMetas;
+      const chunkPcs = this._pendingPcs;
+      this._pendingMetas = [];
+      this._pendingPcs = [];
+      const transfers = [staticBuf, simInitBuf, uboBuf, ...chunkMetas, ...chunkPcs];
+      this._rpc(
+        {
+          op: "runBatch",
+          program,
+          staticBuf,
+          simInitBuf,
+          uboBuf,
+          simTotal,
+          mfTotal,
+          outTotal,
+          flagsTotal,
+          maxPcWords,
+          chunkMetas,
+          chunkPcs,
+          syncPerChunk: Boolean(syncPerChunk),
+          outSab: this.outSab,
+        },
+        transfers
+      );
+      const outDst = new Uint32Array(outDstArr.buffer, outDstArr.byteOffset, outDstArr.byteLength >>> 2);
+      const flagsDst = new Uint32Array(flagsDstArr.buffer, flagsDstArr.byteOffset, flagsDstArr.byteLength >>> 2);
+      outDst.set(new Uint32Array(this.outSab, 0, outTotal));
+      flagsDst.set(new Uint32Array(this.outSab, outTotal * 4, flagsTotal));
+    }
+  }
+  globalThis.__gpuliteSyncWebGPUBridge = new GpuliteSyncWebGPUBridge();
+}
+return globalThis.__gpuliteSyncWebGPUBridge;
+"""
+
+
+def _get_sync_bridge():
+    import json as _json
+    import pyjs
+
+    src = _SYNC_BRIDGE_JS.replace("__WORKER_SRC_JSON__", _json.dumps(render_sync_worker_js()))
+    return pyjs.js.Function(src)(), pyjs
+
+
+def webgpu_sync_available() -> bool:
+    """Return True if synchronous WebGPU execution via SharedArrayBuffer+Worker is available."""
+    try:
+        bridge, pyjs = _get_sync_bridge()
+        return bool(pyjs.to_py(bridge.canSync())) and bool(
+            pyjs.to_py(pyjs.js.Reflect.has(pyjs.js.navigator, "gpu"))
+        )
+    except Exception:
+        return False
+
+
+def webgpu_device_info_sync() -> dict[str, Any]:
+    """Synchronously probe browser WebGPU availability, adapter info, and active limits."""
+    try:
+        bridge, pyjs = _get_sync_bridge()
+    except Exception as exc:
+        return {"available": False, "reason": str(exc)}
+    if not bool(pyjs.to_py(bridge.canSync())):
+        return {
+            "available": False,
+            "reason": "Sync WebGPU requires crossOriginIsolated Worker (SharedArrayBuffer + Atomics.wait)",
+        }
+    if not bool(pyjs.to_py(pyjs.js.Reflect.has(pyjs.js.navigator, "gpu"))):
+        return {"available": False, "reason": "navigator.gpu missing"}
+    try:
+        info = bridge.ensureReadySync(pyjs.to_js(_load_shader_sources()))
+        return pyjs.to_py(info)
+    except Exception as exc:
+        return {"available": False, "reason": str(exc)}
+
+
+def _run_gpu_batch_sync(
+    bridge: Any,
+    pyjs: Any,
+    sub_spec: Any,
+    *,
+    row_seed_offset: int,
+    max_wg_x: int,
+    sync_per_chunk: bool,
+) -> tuple[dict[str, Any], dict[str, float]]:
+    t_prep0 = time.perf_counter()
+    plan = _gpulite_cpp.prepare_gpu_sweep(
+        sub_spec.n_sweep,
+        sub_spec.n_steps,
+        sub_spec.n_nodes,
+        sub_spec.dt,
+        sub_spec.istep,
+        sub_spec.retain_traces,
+        sub_spec.compute_features,
+        sub_spec.indptr,
+        sub_spec.indices,
+        sub_spec.weights,
+        sub_spec.idelays,
+        sub_spec.cfun_a,
+        sub_spec.cfun_b,
+        sub_spec.coupling_scale,
+        sub_spec.params,
+        sub_spec.x0,
+        sub_spec.noise_active,
+        sub_spec.noise_seed,
+        sub_spec.nsig0,
+        sub_spec.nsig1,
+        row_seed_offset,
+        max_wg_x,
+    )
+    t_prep1 = time.perf_counter()
+
+    chunks = plan["chunks"]
+    max_pc_words = max((int(ch["pc_words"].size) for ch in chunks), default=64)
+    out_total_words = int(plan["out_total_words"])
+    flags_total_words = int(plan["flags_total_words"])
+    out_words = np.empty(out_total_words, dtype=np.uint32)
+    flags_words = np.empty(flags_total_words, dtype=np.uint32)
+
+    t_gpu0 = time.perf_counter()
+    bridge.beginChunks()
+    for ch in chunks:
+        bridge.pushChunk(
+            pyjs.buffer_to_js_typed_array(ch["cmd_meta"].reshape(-1), view=True),
+            pyjs.buffer_to_js_typed_array(ch["pc_words"].reshape(-1), view=True),
+        )
+    bridge.runBatchSync(
+        "sweep",
+        pyjs.buffer_to_js_typed_array(plan["static_words"].reshape(-1), view=True),
+        pyjs.buffer_to_js_typed_array(plan["sim_init_words"].reshape(-1), view=True),
+        pyjs.buffer_to_js_typed_array(plan["ubo_words"].reshape(-1), view=True),
+        int(plan["sim_total_words"]),
+        int(plan["mf_total_words"]),
+        out_total_words,
+        flags_total_words,
+        max_pc_words,
+        bool(sync_per_chunk),
+        pyjs.buffer_to_js_typed_array(out_words, view=True),
+        pyjs.buffer_to_js_typed_array(flags_words, view=True),
+    )
+    t_gpu1 = time.perf_counter()
+
+    t_unp0 = time.perf_counter()
+    res = _gpulite_cpp.unpack_gpu_sweep(
+        int(plan["n_sweep"]),
+        int(plan["n_emit"]),
+        int(plan["n_nodes"]),
+        bool(plan["has_traces"]),
+        bool(plan["has_features"]),
+        int(plan["feat_out_off_words"]),
+        out_words,
+        flags_words,
+    )
+    t_unp1 = time.perf_counter()
+    return res, {
+        "prepare_s": t_prep1 - t_prep0,
+        "gpu_exec_map_s": t_gpu1 - t_gpu0,
+        "unpack_s": t_unp1 - t_unp0,
+    }
+
+
+def sweep_webgpu_sync(spec: Any, *, sync_per_chunk: bool = True) -> dict[str, Any]:
+    """Synchronously execute an MPR parameter sweep on browser WebGPU via helper Worker + Atomics.wait."""
+    t_init0 = time.perf_counter()
+    bridge, pyjs = _get_sync_bridge()
+    info = pyjs.to_py(bridge.ensureReadySync(pyjs.to_js(_load_shader_sources())))
+    t_init1 = time.perf_counter()
+    limits = info["limits"]
+
+    max_idelay = int(spec.idelays.max()) if spec.idelays.size > 0 else 0
+    h_cap = 4
+    while h_cap < max_idelay + 4:
+        h_cap <<= 1
+    n_emit = (spec.n_steps // spec.istep) if spec.istep > 0 else 0
+
+    b_cap = _gpulite_cpp.compute_max_batch_size(
+        spec.n_nodes,
+        h_cap,
+        n_emit,
+        spec.retain_traces,
+        spec.compute_features,
+        int(limits["maxStorageBufferBindingSize"]),
+        int(limits["maxBufferSize"]),
+        spec.n_sweep,
+    )
+    max_wg_x = int(limits.get("maxComputeWorkgroupsPerDimension", 65535))
+
+    sub_results = []
+    timings = {"init_compile_s": t_init1 - t_init0, "prepare_s": 0.0, "gpu_exec_map_s": 0.0, "unpack_s": 0.0}
+    for start in range(0, spec.n_sweep, b_cap):
+        count = min(b_cap, spec.n_sweep - start)
+        sub_spec = spec if (start == 0 and count == spec.n_sweep) else _slice_spec(spec, start, count)
+        sr, tm = _run_gpu_batch_sync(
+            bridge,
+            pyjs,
+            sub_spec,
+            row_seed_offset=start,
+            max_wg_x=max_wg_x,
+            sync_per_chunk=sync_per_chunk,
+        )
+        sub_results.append(sr)
+        for k in ("prepare_s", "gpu_exec_map_s", "unpack_s"):
+            timings[k] += tm[k]
+
+    if len(sub_results) == 1:
+        merged = sub_results[0]
+    else:
+        merged = {
+            "n_sweep": spec.n_sweep,
+            "n_emit": sub_results[0]["n_emit"],
+            "n_nodes": spec.n_nodes,
+            "had_nonfinite": np.concatenate([r["had_nonfinite"] for r in sub_results], axis=0),
+            "traces": (
+                np.concatenate([r["traces"] for r in sub_results], axis=0)
+                if sub_results[0]["traces"] is not None
+                else None
+            ),
+            "features": (
+                {
+                    k: np.concatenate([r["features"][k] for r in sub_results], axis=0)
+                    for k in ("mean", "std", "skewness", "kurtosis")
+                }
+                if sub_results[0]["features"] is not None
+                else None
+            ),
+        }
+
+    merged["backend"] = "webgpu"
+    merged["device_used"] = "webgpu"
+    merged["adapter"] = info.get("adapter", {})
+    merged["gpu_batch_size"] = int(b_cap)
+    merged["timings"] = timings
+    merged["wall_s"] = time.perf_counter() - t_init0
+    return merged
+
+
+def run_tape_webgpu_sync(tape_args, *, sync_per_chunk: bool = False) -> dict[str, Any]:
+    """Synchronously execute a generic training tape (gpulite.dl) on browser WebGPU."""
+    bridge, pyjs = _get_sync_bridge()
+    t0 = time.perf_counter()
+    bridge.ensureReadySync(pyjs.to_js(_load_shader_sources()))
+    bridge.ensureDlSync(pyjs.to_js(_load_dl_sources()))
+    t1 = time.perf_counter()
+    static, sim_init, meta, pc, sim_total, mf_total, out_total = tape_args
+    n = meta.shape[0]
+    flags_total = 1
+    out_words = np.empty(int(out_total), dtype=np.uint32)
+    flags_words = np.empty(flags_total, dtype=np.uint32)
+    bridge.beginChunks()
+    for s0 in range(0, n, 4096):
+        m = np.ascontiguousarray(meta[s0:s0 + 4096]).copy()
+        m[:, 2] = np.arange(m.shape[0], dtype=np.uint32) * 256
+        p = np.ascontiguousarray(pc[s0:s0 + 4096])
+        bridge.pushChunk(
+            pyjs.buffer_to_js_typed_array(m.reshape(-1), view=True),
+            pyjs.buffer_to_js_typed_array(p.reshape(-1), view=True),
+        )
+    ubo_zero = np.zeros(32, np.uint32)
+    static_c = np.ascontiguousarray(static).reshape(-1)
+    sim_init_c = np.ascontiguousarray(sim_init).reshape(-1)
+    bridge.runBatchSync(
+        "dl",
+        pyjs.buffer_to_js_typed_array(static_c, view=True),
+        pyjs.buffer_to_js_typed_array(sim_init_c, view=True),
+        pyjs.buffer_to_js_typed_array(ubo_zero, view=True),
+        int(sim_total),
+        int(mf_total),
+        int(out_total),
+        flags_total,
+        4096 * 64,
+        bool(sync_per_chunk),
+        pyjs.buffer_to_js_typed_array(out_words, view=True),
+        pyjs.buffer_to_js_typed_array(flags_words, view=True),
+    )
+    t2 = time.perf_counter()
+    return {"out": out_words.view(np.float32).copy(), "device_name": "webgpu",
+            "timings": {"init_compile_s": t1 - t0, "gpu_exec_map_s": t2 - t1}}
+
+
 def _load_shader_sources() -> list[str]:
     common = (_SHADER_DIR / "common.wgsl").read_text(encoding="utf-8")
     sources = []
