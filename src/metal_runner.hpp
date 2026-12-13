@@ -1,6 +1,6 @@
 #pragma once
-// Self-contained Apple Metal GPU compute executor for gpulite MPR sweeps.
-// Consumes MSL 2.3 shaders compiled offline from gpulite/shaders/*.wgsl.
+// Self-contained Apple Metal GPU compute executor for gpulite MPR sweeps and DL tapes.
+// Consumes MSL 2.3 shaders compiled offline from gpulite/shaders/*.wgsl and shaders_dl/*.wgsl.
 
 #include <stdexcept>
 #include <vector>

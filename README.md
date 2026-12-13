@@ -17,7 +17,7 @@ Portable C++17 / WGSL proof-of-concept porting [The Virtual Brain (TVB)](https:/
 | **Browser WebGPU (`webgpu`)** | JupyterLite `xeus-python` + `pyjs` -> JS `navigator.gpu` | 6 WGSL shaders (`f32` + Dekker–Knuth `ds64`) | WebGPU browser | Chrome on Tesla T4 |
 | **Native `wgpu` (`wgpu`)** | `gpulite.wgpu_native_runner` (`wgpu-py` / `wgpu-native`) | Same 6 WGSL shaders (`ds64`) | Optional `pip install wgpu` | Tesla T4 (Vulkan), Mesa `llvmpipe` |
 | **Native Vulkan 1.1 (`vulkan`)** | `src/vk_runner.hpp` (`dlopen` `libvulkan`, zero SDK build dep) | WGSL -> AOT SPIR-V 1.1 ([tools/compile_shaders.py](tools/compile_shaders.py)) | System Vulkan loader + ICD | Tesla T4, Mesa `llvmpipe` |
-| **Apple Metal (`metal`)** | `src/metal_runner.mm` (ARC Obj-C++, `MTLResourceStorageModeShared`) | WGSL -> AOT MSL 2.3 via `gpulite-naga-msl` | macOS Metal framework | Built on `macos-15` CI; ready for macOS test |
+| **Apple Metal (`metal`)** | `src/metal_runner.mm` (ARC Obj-C++, `MTLResourceStorageModeShared`) | WGSL -> AOT MSL 2.3 via `gpulite-naga-msl` | macOS Metal framework | Apple M1 (macOS 15.5), `macos-15` CI |
 | **CUDA (`cuda`)** | `src/cuda_hip_runner.hpp` (`dlopen` driver + NVRTC), real FP64 stats | Headerless C++ kernel source ([src/cuda_hip_kernels.hpp](src/cuda_hip_kernels.hpp)) | NVIDIA Driver + NVRTC | Tesla T4 (CUDA 13.0) |
 | **HIP / ROCm (`hip`)** | Same C++ runner + kernel source (`dlopen` `libamdhip64` + `libhiprtc`) | Shared with CUDA (`kCudaHipKernelPart*`) | AMD ROCm / HIP runtime | Clean unavailable error without ROCm |
 
