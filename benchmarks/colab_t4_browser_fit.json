@@ -1,0 +1,328 @@
+{
+  "arch": "wasm32-simd128",
+  "gpu_info": {
+    "available": true,
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "isFallbackAdapter": false
+    },
+    "limits": {
+      "maxStorageBufferBindingSize": 1073741824,
+      "maxBufferSize": 2147483644,
+      "maxComputeWorkgroupsPerDimension": 65535,
+      "maxComputeWorkgroupStorageSize": 16384
+    }
+  },
+  "parity": {
+    "fc_fcd_loss_probe": {
+      "max_abs_diff": 0.008411697132668594,
+      "loss_cpu": [
+        0.007352941176470673,
+        0.6497353696945374,
+        0.1931184511251125,
+        0.7136836552512289,
+        1.0074858841579888,
+        0.5071716071895572
+      ],
+      "loss_gpu": [
+        0.015764638309139267,
+        0.6497353566560213,
+        0.1931184660262737,
+        0.7136836561825515,
+        1.0074860629719231,
+        0.5071715935689646
+      ]
+    }
+  },
+  "fit": {
+    "es_cpu": {
+      "method": "es",
+      "best_loss": 0.06694539859506482,
+      "best_theta": [
+        4.948514498999021,
+        -4.590229546415485
+      ],
+      "mu": [
+        5.048053398091868,
+        -4.596690153894903
+      ],
+      "history": [
+        {
+          "gen": 0,
+          "best_loss": 0.17220381359997416,
+          "mean_loss": 0.6364589875338722,
+          "mu": [
+            5.715768756647979,
+            -4.603852271913122
+          ]
+        },
+        {
+          "gen": 1,
+          "best_loss": 0.087877695687169,
+          "mean_loss": 0.6561168061217225,
+          "mu": [
+            5.125642141421506,
+            -4.590037023351116
+          ]
+        },
+        {
+          "gen": 2,
+          "best_loss": 0.08994108703175807,
+          "mean_loss": 0.47094999050146125,
+          "mu": [
+            5.087433300013019,
+            -4.5866481120009235
+          ]
+        },
+        {
+          "gen": 3,
+          "best_loss": 0.06694539859506482,
+          "mean_loss": 0.4521546131348178,
+          "mu": [
+            5.048053398091868,
+            -4.596690153894903
+          ]
+        }
+      ],
+      "timing": {
+        "sim_s": 4.531599999999999,
+        "feat_s": 0.6790000000000038,
+        "rows": 128,
+        "evals": 4
+      },
+      "wall_s": 5.216599999999998,
+      "sims_per_s": 28.24609409480096
+    },
+    "es_webgpu": {
+      "method": "es",
+      "best_loss": 0.08839015774252001,
+      "best_theta": [
+        4.712377825590544,
+        -4.561798231212025
+      ],
+      "mu": [
+        6.765710814125826,
+        -4.369853326507519
+      ],
+      "history": [
+        {
+          "gen": 0,
+          "best_loss": 0.10559493007920717,
+          "mean_loss": 0.6447147000551023,
+          "mu": [
+            5.1300936170926965,
+            -4.499022266745359
+          ]
+        },
+        {
+          "gen": 1,
+          "best_loss": 0.13121564925947177,
+          "mean_loss": 0.6190885302110769,
+          "mu": [
+            5.019131685892675,
+            -4.463708598564151
+          ]
+        },
+        {
+          "gen": 2,
+          "best_loss": 0.08839015774252001,
+          "mean_loss": 0.6569022575834582,
+          "mu": [
+            5.028317856941145,
+            -4.439846811533289
+          ]
+        },
+        {
+          "gen": 3,
+          "best_loss": 0.1373087119019683,
+          "mean_loss": 0.6519302900292923,
+          "mu": [
+            5.356511771643018,
+            -4.391997730740273
+          ]
+        },
+        {
+          "gen": 4,
+          "best_loss": 0.12171597149319197,
+          "mean_loss": 0.607645471445471,
+          "mu": [
+            5.1898140124027385,
+            -4.382085379925205
+          ]
+        },
+        {
+          "gen": 5,
+          "best_loss": 0.1363844860258241,
+          "mean_loss": 0.6187631897785382,
+          "mu": [
+            5.888076773476388,
+            -4.372770392733112
+          ]
+        },
+        {
+          "gen": 6,
+          "best_loss": 0.23224279447974805,
+          "mean_loss": 0.5691979401386998,
+          "mu": [
+            6.668209940949476,
+            -4.381190701515027
+          ]
+        },
+        {
+          "gen": 7,
+          "best_loss": 0.23039300248134492,
+          "mean_loss": 0.50519364054834,
+          "mu": [
+            7.026861922931594,
+            -4.379019087471924
+          ]
+        },
+        {
+          "gen": 8,
+          "best_loss": 0.2259006109400061,
+          "mean_loss": 0.3623676637084683,
+          "mu": [
+            7.0760462439514775,
+            -4.3836790499682
+          ]
+        },
+        {
+          "gen": 9,
+          "best_loss": 0.22900030694356027,
+          "mean_loss": 0.3333023460419936,
+          "mu": [
+            6.94965941684673,
+            -4.381340585657356
+          ]
+        },
+        {
+          "gen": 10,
+          "best_loss": 0.22888851888193312,
+          "mean_loss": 0.3057573866622977,
+          "mu": [
+            6.83294514611086,
+            -4.376866485096868
+          ]
+        },
+        {
+          "gen": 11,
+          "best_loss": 0.2272005846453648,
+          "mean_loss": 0.2797308703811948,
+          "mu": [
+            6.765710814125826,
+            -4.369853326507519
+          ]
+        }
+      ],
+      "timing": {
+        "sim_s": 4.9628999999999905,
+        "feat_s": 18.08339999999999,
+        "rows": 3072,
+        "evals": 12
+      },
+      "wall_s": 23.052199999999996,
+      "sims_per_s": 618.9929275222161,
+      "speedup_sims_per_s": 21.91428398718495
+    },
+    "fd_adam_webgpu": {
+      "method": "fd_adam",
+      "best_loss": 0.11014888723629798,
+      "best_theta": [
+        4.9004603196100724,
+        -4.562584170427303
+      ],
+      "history": [
+        {
+          "step": 0,
+          "best_loss": 0.19996280874322697,
+          "mean_loss": 0.6073948721436132
+        },
+        {
+          "step": 1,
+          "best_loss": 0.1411683144147428,
+          "mean_loss": 0.5179390950439808
+        },
+        {
+          "step": 2,
+          "best_loss": 0.2456783383718708,
+          "mean_loss": 0.4951948274188573
+        },
+        {
+          "step": 3,
+          "best_loss": 0.18482404102082106,
+          "mean_loss": 0.5005102807378408
+        },
+        {
+          "step": 4,
+          "best_loss": 0.1726606341953495,
+          "mean_loss": 0.49471118620424936
+        },
+        {
+          "step": 5,
+          "best_loss": 0.1400078361316116,
+          "mean_loss": 0.47997886983452054
+        },
+        {
+          "step": 6,
+          "best_loss": 0.13764856079014715,
+          "mean_loss": 0.46930779194261396
+        },
+        {
+          "step": 7,
+          "best_loss": 0.11014888723629798,
+          "mean_loss": 0.46346584960306614
+        },
+        {
+          "step": 8,
+          "best_loss": 0.19419241072838767,
+          "mean_loss": 0.4628468913419839
+        },
+        {
+          "step": 9,
+          "best_loss": 0.17724175293625205,
+          "mean_loss": 0.42709870532415206
+        },
+        {
+          "step": 10,
+          "best_loss": 0.1433361330969785,
+          "mean_loss": 0.4386137683734169
+        },
+        {
+          "step": 11,
+          "best_loss": 0.13347077733468965,
+          "mean_loss": 0.44133090745271775
+        }
+      ],
+      "timing": {
+        "sim_s": 5.570500000000017,
+        "feat_s": 23.962799999999994,
+        "rows": 3840,
+        "evals": 12
+      },
+      "wall_s": 29.538500000000006,
+      "sims_per_s": 689.3456601741295
+    }
+  },
+  "browser_gpu_probe": {
+    "ok": true,
+    "info": {},
+    "isFallback": null,
+    "limits": {
+      "maxStorageBufferBindingSize": 2147483644,
+      "maxBufferSize": 4294967292
+    }
+  },
+  "console_errors": [
+    "[error] Failed to load resource: the server responded with a status of 404 (File not found)",
+    "[warning] Unsatisfied version 4.7.5 from CORE_FEDERATION of shared singleton module @jupyterlab/apputils (required ^4.7.6)",
+    "[warning] Unsatisfied version 6.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/coreutils (required ^6.6.6)",
+    "[warning] Unsatisfied version 7.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/services (required ^7.6.6)",
+    "[warning] Unsatisfied version 4.6.5 from CORE_FEDERATION of shared singleton module @jupyterlab/settingregistry (required ^4.6.6)",
+    "[warning] Disabling terminals plugin because they are not available on the server",
+    "[warning] Trying to send message on removed socket for kernel da51c54a-efaa-49bb-ad64-6983c17a51d3",
+    "[warning] Trying to send message on removed socket for kernel da51c54a-efaa-49bb-ad64-6983c17a51d3"
+  ]
+}

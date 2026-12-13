@@ -95,22 +95,43 @@ same command-tape replay) and have notebooks in the JupyterLite site:
    (VJP rules emit the same 12-kernel op ABI) and verified against float64 finite differences. It is *reduced* relative to tvb-root PR #820: no CNN fovea,
    variational connectome, RL, hazard-RT or BOLD terms.
 
-### Results measured so far (no GPU hardware numbers yet)
+### Results on a Colab Tesla T4 (2 vCPU host)
 
-Measured locally ([benchmarks/usecases_local_lavapipe.json](benchmarks/usecases_local_lavapipe.json)): x86_64 AVX2 host, Mesa lavapipe (a **CPU software
-rasteriser**) as the Vulkan/wgpu device. Treat the lavapipe rows as correctness evidence only; they say nothing about GPU speed.
+Raw data: [benchmarks/colab_t4_usecases.json](benchmarks/colab_t4_usecases.json) (native backends),
+[benchmarks/colab_t4_browser_fit.json](benchmarks/colab_t4_browser_fit.json) and
+[benchmarks/colab_t4_browser_vsearch.json](benchmarks/colab_t4_browser_vsearch.json) (Chrome WebGPU, JupyterLite notebooks).
+All 33 tests (sweep parity, tape autodiff, tape cross-backend parity) pass on the T4 for `cpu`, `cuda`, `vulkan` and `wgpu`.
 
-| Backend | vsearch training (200 + 200 iters, B=64) | vsearch held-out acc | FC/FCD sims/s (ES) | ES best loss / theta | FD-Adam best loss |
-|---|---:|---:|---:|---|---:|
-| `cpu` (C++ SIMD sweeps / numpy BLAS tape) | 126.6 it/s | 0.418 | 57.1 | 0.090 / (4.63, -4.56) | 0.140 |
-| `vulkan` (lavapipe) | 8.3 it/s | 0.436 | 12.6 | 0.090 / (4.63, -4.56) | 0.140 |
-| `wgpu` (lavapipe) | 8.0 it/s | 0.436 | 11.9 | 0.090 / (4.63, -4.56) | 0.140 |
+**Reduced two-stage CT-MHSA vsearch** (200 + 200 BPTT iterations, batch 64, ~68k commands; chance 0.059, always-absent 0.25):
 
-* Accuracy chance = 0.059, "always absent" = 0.25. The fit trajectories are bit-identical across the three backends (same best theta and loss);
-  the objective at four probe points differs by at most 3.5e-4.
-* Training parity: 3 Adam iterations agree with numpy to `rtol 2e-3` (losses) / `atol 5e-3` (weights); after 200 iterations float32 drift is
-  visible (max |dparams| 0.074, held-out accuracy differs by 1.8 points), as expected for different summation orders.
-* **Not yet run on real hardware**: the CUDA/HIP training kernels, the browser-WebGPU runs of both notebooks (the site builds and the notebooks are deployed, but they were not executed in Chrome), and any T4/L4/A100 timings for these two use cases. The Metal tape parity tests (`test_tape_matches_numpy_cpu[1-metal]`, `[2-metal]`) do pass on the `macos-15` CI runner. The sweep benchmarks above were measured on a Tesla T4.
+| Backend | Training (it/s) | Speed-up vs CPU | Held-out accuracy (feature / conjunction) |
+|---|---:|---:|---|
+| `cpu` (numpy BLAS tape interpreter) | 72.2 | 1.0x | 0.486 (0.597 / 0.349) |
+| `cuda` (NVRTC kernels) | 559.9 | 7.8x | 0.502 (0.611 / 0.367) |
+| `vulkan` (AOT SPIR-V from WGSL) | 272.7 | 3.8x | 0.477 (0.583 / 0.345) |
+| `wgpu` (WGSL) | 252.7 | 3.5x | 0.477 (0.583 / 0.345) |
+| browser WebGPU (Chrome) | 60.2 | 2.8x vs 21.2 it/s browser CPU | 0.441 (0.507 / 0.368) |
+
+**MPR FC/FCD fit** (ES: 12 generations x 256 candidates = 3,072 simulations of 6,000 steps; FD-Adam: 12 steps x 64 starts x 5 rows = 3,840 simulations):
+
+| Backend | Sim time ES (s) | Sims/s ES | Sims/s FD-Adam | ES wall (s) | Host FC/FCD stats (s) | ES best loss / theta |
+|---|---:|---:|---:|---:|---:|---|
+| `cpu` (C++ SIMD) | 74.8 | 41.1 | 41.4 | 86.1 | 11.2 | 0.088 / (4.71, -4.56) |
+| `cuda` | 2.34 | 1314 | 1263 | 12.8 | 10.4 | 0.088 / (4.71, -4.56) |
+| `vulkan` | 2.61 | 1177 | 1068 | 13.1 | 10.4 | 0.088 / (4.71, -4.56) |
+| `wgpu` | 3.19 | 964 | 750 | 13.9 | 10.7 | 0.088 / (4.71, -4.56) |
+| browser WebGPU vs WASM CPU (smaller CPU run) | 5.0 | 619 vs 28 (21.9x) | 689 | - | 18.1 | 0.088 / (4.71, -4.56) |
+
+* Simulation alone is 23-32x faster than the CPU, but the end-to-end fit is only ~6.7x faster (CUDA) because FC/FCD statistics are computed on the host in numpy
+  (~10 s for every backend); moving them to the GPU is the obvious next step.
+* The truth is `(5.0, -4.6)`; the objective is rugged, so the budgets above reach loss 0.088 (ES) and 0.117 (FD-Adam, theta (5.70, -4.62)) rather than exactly the truth. The trajectories are
+  identical on all four native backends.
+* Parity after the full 200 + 200 iterations (float32 summation order differs per backend): max parameter difference vs numpy 0.112 (CUDA) / 0.119 (Vulkan, wgpu), accuracy within 1.6 points,
+  FC/FCD objective probe differs by at most 8.4e-3. Short runs are tight: 4 Adam iterations browser WebGPU vs CPU differ by 2.4e-7 (loss) / 7.9e-4 (weights);
+  tape autodiff vs finite differences, max relative error 1.7e-5.
+* The previously published sweep notebook was re-run in the same Chrome session ([benchmarks/colab_t4_results.json](benchmarks/colab_t4_results.json)); WebGPU timings vary run to run
+  (e.g. `MPR-StochFeat` B=512 was 9.64 M iter/s in the scaling table vs 3.65 M iter/s in the parity cell, since a single timed run includes first-use work).
+* Not benchmarked: HIP (no AMD hardware), Metal performance (the Metal tape parity tests pass on the `macos-15` CI runner), and a GPU implementation of the FC/FCD statistics.
 
 ### Lines of code (hand-written only; generated SPIR-V/MSL headers, JSON, notebooks and docs excluded)
 
